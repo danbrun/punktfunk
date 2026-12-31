@@ -71,6 +71,8 @@ class ConnectRequestVectorTest {
         inviteServer = getString("inviteServer"),
         inviteCode = getString("inviteCode"),
         inviteRejoinHex = getString("inviteRejoinHex"),
+        abrMaxMbps = getInt("abrMaxMbps"),
+        castRelay = getBoolean("castRelay"),
     )
 
     /** One JSON value, whatever the key order or number spelling. */

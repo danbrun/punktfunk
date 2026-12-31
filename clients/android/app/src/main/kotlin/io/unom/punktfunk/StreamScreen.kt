@@ -94,6 +94,8 @@ import io.unom.punktfunk.kit.security.KnownHostStore
 import io.unom.punktfunk.kit.SessionAccess
 import io.unom.punktfunk.kit.SessionEndClass
 import io.unom.punktfunk.kit.VideoFit
+import io.unom.punktfunk.kit.cast.CastOpenResult
+import io.unom.punktfunk.kit.cast.CastTarget
 import io.unom.punktfunk.models.ActiveSession
 import io.unom.punktfunk.kit.say
 import io.unom.punktfunk.kit.library.GameEnd
@@ -118,9 +120,13 @@ fun StreamScreen(
     wakeRedial: () -> Boolean = { false },
     /** Leaving the app is about to end the session; [onSessionEnded] follows. */
     onLeft: () -> Unit = {},
+    /** Switch this session onto [target] (or back to `null` for this device) via non-quit redial. */
+    onSwitchCast: (CastTarget?) -> Unit = {},
     onSessionEnded: (SessionEndClass) -> Unit,
 ) {
     val handle = session.handle
+    val castTarget = session.castTarget
+    val casting = castTarget != null
     val initialSettings = session.settings
     val context = LocalContext.current
     val activity = context as? MainActivity
@@ -285,9 +291,9 @@ fun StreamScreen(
     // half-open fold then still takes the pad alone.
     val secondScreen = initialSettings.secondScreen
     val fold = hinge?.let { foldSplit(it, rootSize) }
-    val hingeCompanion = secondScreen && fold?.carriesCompanion(rootSize.height) == true
-    val companionDisplay = rememberCompanionDisplay().takeIf { secondScreen && !hingeCompanion }
-    val companionUp = hingeCompanion || companionDisplay != null
+    val hingeCompanion = !casting && secondScreen && fold?.carriesCompanion(rootSize.height) == true
+    val companionDisplay = rememberCompanionDisplay().takeIf { !casting && secondScreen && !hingeCompanion }
+    val companionUp = casting || hingeCompanion || companionDisplay != null
     // Spanning the picture needs the ASurfaceControl presenter's second layer: API 29 up, never
     // ChromeOS. A static gate: an ASC init failure elsewhere leaves the second window dark,
     // which the pf-present log names.
@@ -352,7 +358,17 @@ fun StreamScreen(
     var statsView by remember { mutableStateOf(CompanionMemory.statsView(context)) }
 
     // Host-gone watchdog and the live access level.
-    SessionWatchEffect(handle, initialSettings.hostScreen, initialAccess, ui, peripherals, wakeRedial, onSessionEnded)
+    SessionWatchEffect(
+        handle, initialSettings.hostScreen, initialAccess, ui, peripherals, wakeRedial, onSessionEnded,
+        casting = casting,
+        onCastFailed = {
+            val device = castTarget?.name ?: "Chromecast"
+            Toast.makeText(context, context.getString(R.string.android_cast_ended, device), Toast.LENGTH_LONG).show()
+            CastSelection.target = null
+            NativeBridge.nativeStopCast(handle)
+            onSwitchCast(null)
+        },
+    )
 
     // Everything this stream does to the window — wake/Wi-Fi locks, the refresh pin, ALLM, the
     // cutout and soft-keyboard modes — and the prior values it puts back.
@@ -360,6 +376,11 @@ fun StreamScreen(
         StreamWindow(activity, context, composeView, lowLatencyMode, isTv, streamRate, streamSize)
     }
 
+
+    DisposableEffect(handle, casting) {
+        if (casting) planes.startMicOnly()
+        onDispose {}
+    }
 
     DisposableEffect(handle) {
         SessionGate.owner.attach(handle)
@@ -426,11 +447,46 @@ fun StreamScreen(
     val hostActions by rememberHostActions(handle, hostRecord)
     val streamedGame by rememberStreamedGame(handle, hostRecord, ring.committed)
     val scope = rememberCoroutineScope()
+    var castPickerOpen by remember(handle) { mutableStateOf(false) }
+    var switchingCast by remember(handle) { mutableStateOf(false) }
+    fun switchCastTo(picked: CastTarget?) {
+        if (switchingCast) return
+        if (picked == null) {
+            if (!casting) return
+            CastSelection.target = null
+            NativeBridge.nativeStopCast(handle)
+            onSwitchCast(null)
+            return
+        }
+        if (castTarget != null && castTarget.host.equals(picked.host, ignoreCase = true) && castTarget.port == picked.port) {
+            return
+        }
+        switchingCast = true
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { openCastTarget(context, picked, initialSettings) }
+            switchingCast = false
+            when (res) {
+                is CastOpenResult.Failed -> {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.android_cast_failed, picked.name),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                is CastOpenResult.Ok -> {
+                    stashPreOpenedCast(picked, res.session)
+                    CastSelection.target = picked
+                    if (casting) NativeBridge.nativeStopCast(handle)
+                    onSwitchCast(picked)
+                }
+            }
+        }
+    }
 
     // The background keep-alive (Settings › General). Off, the default, means leaving the app
     // ends the session. Never on a TV: the notification the End action lives on has nowhere to
     // appear there, so a held session would be one nothing outside the app could stop.
-    val keepAliveSpan = keepAliveSpanMs(initialSettings, isTv)
+    val keepAliveSpan = keepAliveSpanMs(initialSettings, isTv, casting = casting)
 
     // Ends the session at once. A stopped activity runs no animation, so this screen's fade-out and
     // the disposal after it wait until the player is back, and the host streams until then.
@@ -443,8 +499,9 @@ fun StreamScreen(
         onSessionEnded(reason)
     }
 
+    val castPrefix = castTarget?.let { stringResource(R.string.android_cast_active_chip, it.name) }
     KeepAliveEffects(
-        session, hostRecord, keepAliveSpan, rememberModeLine(handle, decodedSize), { ui.picking },
+        session, hostRecord, keepAliveSpan, rememberModeLine(handle, decodedSize, castPrefix), { ui.picking },
         { endAway(it) }, peripherals::setAway, onLeft,
     )
 
@@ -568,15 +625,17 @@ fun StreamScreen(
     }
     // Which picture layers show: the second window's alone with the picture below on a second
     // display, both when it spans, else the activity's.
-    LaunchedEffect(handle, layout, companionDisplay?.displayId) {
-        NativeBridge.nativePictureShown(
-            handle,
-            when {
-                spanned -> NativeBridge.PICTURE_FIRST or NativeBridge.PICTURE_SECOND
-                layout == ScreenLayout.SWAPPED && companionDisplay != null -> NativeBridge.PICTURE_SECOND
-                else -> NativeBridge.PICTURE_FIRST
-            },
-        )
+    LaunchedEffect(handle, casting, layout, companionDisplay?.displayId) {
+        if (!casting) {
+            NativeBridge.nativePictureShown(
+                handle,
+                when {
+                    spanned -> NativeBridge.PICTURE_FIRST or NativeBridge.PICTURE_SECOND
+                    layout == ScreenLayout.SWAPPED && companionDisplay != null -> NativeBridge.PICTURE_SECOND
+                    else -> NativeBridge.PICTURE_FIRST
+                },
+            )
+        }
     }
     // What the ring's slots and the companion's action tiles do this session.
     val ringActions = RingActions(
@@ -679,6 +738,9 @@ fun StreamScreen(
         cyclePadType = { activity?.gamepadRouter?.let { it.setPadType(nextPadType(it.padType)) } },
         pointerCapture = { hasPhysicalMouse() },
         toggleCapture = { activity?.mouseForwarder?.toggleCapture() },
+        castAvailable = { !isTv },
+        castTargetName = { castTarget?.name },
+        openCastPicker = { castPickerOpen = true },
     )
     // A shortcut fires through this composition's ring actions, whichever is current.
     val shortcutArm = remember(handle) { ShortcutArm() }
@@ -705,11 +767,14 @@ fun StreamScreen(
                 title = listOfNotNull(hostRecord?.name, streamedGame?.title ?: session.launchHold?.game?.title)
                     .joinToString(" · ").ifEmpty { "Punktfunk" },
                 // The size that arrives: a host that scales sends less than its mode.
-                detail = requestedMode.takeIf { it.size >= 3 && it[0] > 0 }
-                    ?.let { m ->
-                        val rate = hzLabel(m.getOrElse(3) { m[2] * 1000 })
-                        (decodedSize ?: m).let { "${it[0]}×${it[1]} · $rate Hz" }
-                    }.orEmpty(),
+                detail = listOfNotNull(
+                    castPrefix,
+                    requestedMode.takeIf { it.size >= 3 && it[0] > 0 }
+                        ?.let { m ->
+                            val rate = hzLabel(m.getOrElse(3) { m[2] * 1000 })
+                            (decodedSize ?: m).let { "${it[0]}×${it[1]} · $rate Hz" }
+                        },
+                ).joinToString(" · "),
             ),
             history = statsHistory,
             stats = stats.lines,
@@ -1044,6 +1109,30 @@ fun StreamScreen(
                 if (split != null) Modifier.height(with(density) { split.videoPx.toDp() }) else Modifier.weight(1f),
             )
             when {
+                casting -> Box(upper.onSizeChanged { containerSize = it }) {
+                    companion()
+                    if (ui.exitArming) {
+                        OsdScaled { ExitChordHint(Modifier.align(Alignment.TopCenter).padding(top = 16.dp)) }
+                    }
+                    OsdScaled {
+                        RingOverlay(
+                            state = ring,
+                            cfg = overlayCfg,
+                            actions = ringActions,
+                            containerSize = containerSize,
+                            haptics = haptics,
+                        )
+                    }
+                    ui.micHint?.let {
+                        OsdScaled { MicChordHint(stringResource(it), Modifier.align(Alignment.TopCenter).padding(top = 16.dp)) }
+                    }
+                    ui.shortcutHint?.let {
+                        OsdScaled { MicChordHint(it, Modifier.align(Alignment.TopCenter).padding(top = 16.dp)) }
+                    }
+                    ui.fileLine?.let {
+                        OsdScaled { MicChordHint(it, Modifier.align(Alignment.TopCenter).padding(top = 60.dp)) }
+                    }
+                }
                 // The picture below on a second display: the decoder's window stays in this one,
                 // hidden under the panel, so nothing restarts.
                 layout == ScreenLayout.SWAPPED && companionDisplay != null -> Box(upper) {
@@ -1110,6 +1199,16 @@ fun StreamScreen(
                     ) { ui.shortcutHint = it }
                 }
             }
+        }
+        if (castPickerOpen) {
+            CastPickerSheet(
+                current = castTarget,
+                onSelect = { picked ->
+                    castPickerOpen = false
+                    switchCastTo(picked)
+                },
+                onDismiss = { castPickerOpen = false },
+            )
         }
     }
 }

@@ -56,6 +56,7 @@ import io.unom.punktfunk.kit.link.StartScreen
 import io.unom.punktfunk.kit.link.host
 import io.unom.punktfunk.kit.RedialBudget
 import io.unom.punktfunk.kit.SessionEndClass
+import io.unom.punktfunk.kit.cast.CastTarget
 import io.unom.punktfunk.kit.security.KnownHostStore
 import io.unom.punktfunk.console.SkiaConsole
 import io.unom.punktfunk.console.SkiaConsoleShell
@@ -426,6 +427,18 @@ fun App(forceGamepadUi: Boolean = false) {
     redialUnlock?.let { UnlockPromptDialog(it) }
     if (session == null) JoinPrompts(joinFlow)
 
+    fun switchCast(from: ActiveSession, target: CastTarget?) {
+        val spec = from.redial ?: run {
+            owner.end(from.handle)
+            return
+        }
+        val name = from.hostId?.let { redialServices.store.byId(it)?.name } ?: spec.host
+        if (skiaConsole) SkiaConsole.sessionEnded(null)
+        owner.end(from.handle)
+        val budget = RedialBudget().also { redialBudget?.close(); redialBudget = it }
+        redial(spec.copy(castTarget = target), name, budget, from.copy(castTarget = target))
+    }
+
     AnimatedContent(
         targetState = session,
         transitionSpec = {
@@ -452,6 +465,7 @@ fun App(forceGamepadUi: Boolean = false) {
                     waking != null
                 },
                 onLeft = { leave(active) },
+                onSwitchCast = { target -> switchCast(active, target) },
             ) { end ->
                 // A game launched from a library exiting is a normal finish, and the player is
                 // almost certainly after the next title — so send them back to that library rather

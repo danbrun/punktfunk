@@ -267,6 +267,8 @@ internal fun SessionWatchEffect(
     peripherals: StreamPeripherals,
     wakeRedial: () -> Boolean,
     onSessionEnded: (SessionEndClass) -> Unit,
+    casting: Boolean = false,
+    onCastFailed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     LaunchedEffect(handle) {
@@ -287,25 +289,32 @@ internal fun SessionWatchEffect(
             // The operator's per-session mute rides the control stream, so the badge learns it
             // on this tick. The local bit is in the same mask — the toggle writes it at once.
             ui.audioMute = NativeBridge.nativeAudioMute(handle)
-            if (!decoderStuckShown && NativeBridge.nativeVideoDecoderStuck(handle)) {
-                decoderStuckShown = true
-                Toast.makeText(context, context.getString(R.string.notice_decoder_stuck), Toast.LENGTH_LONG).show()
-            }
-            val noPicture = if (sizeNoticeShown) 0 else NativeBridge.nativeVideoNoPicture(handle)
-            if (noPicture != 0) {
-                val mime = NativeBridge.nativeVideoMime(handle)
-                val mode = NativeBridge.nativeVideoSize(handle)?.takeIf { it.size >= 3 }
-                val asked = mode?.let { listOf(noPicture, mime, it[0], it[1], it[2]) }
-                if (mode != null && asked != sizeChecked) {
-                    sizeChecked = asked
-                    val (w, h, hz) = mode
-                    // A refused configuration is the decoder's own answer; a silent one needs the
-                    // declared limits to name the size before the size is blamed.
-                    sizeNoticeShown = noPicture == 2 || withContext(Dispatchers.IO) {
-                        VideoDecoders.sizeNoticeDue(mime, w, h, hz)
-                    }
-                    if (sizeNoticeShown) {
-                        Toast.makeText(context, context.getString(R.string.notice_size_too_large, w, h), Toast.LENGTH_LONG).show()
+            if (casting) {
+                if (NativeBridge.nativeCastStatus(handle) == CAST_STATUS_FAILED) {
+                    onCastFailed()
+                    return@LaunchedEffect
+                }
+            } else {
+                if (!decoderStuckShown && NativeBridge.nativeVideoDecoderStuck(handle)) {
+                    decoderStuckShown = true
+                    Toast.makeText(context, context.getString(R.string.notice_decoder_stuck), Toast.LENGTH_LONG).show()
+                }
+                val noPicture = if (sizeNoticeShown) 0 else NativeBridge.nativeVideoNoPicture(handle)
+                if (noPicture != 0) {
+                    val mime = NativeBridge.nativeVideoMime(handle)
+                    val mode = NativeBridge.nativeVideoSize(handle)?.takeIf { it.size >= 3 }
+                    val asked = mode?.let { listOf(noPicture, mime, it[0], it[1], it[2]) }
+                    if (mode != null && asked != sizeChecked) {
+                        sizeChecked = asked
+                        val (w, h, hz) = mode
+                        // A refused configuration is the decoder's own answer; a silent one needs the
+                        // declared limits to name the size before the size is blamed.
+                        sizeNoticeShown = noPicture == 2 || withContext(Dispatchers.IO) {
+                            VideoDecoders.sizeNoticeDue(mime, w, h, hz)
+                        }
+                        if (sizeNoticeShown) {
+                            Toast.makeText(context, context.getString(R.string.notice_size_too_large, w, h), Toast.LENGTH_LONG).show()
+                        }
                     }
                 }
             }
@@ -441,24 +450,28 @@ internal fun rememberStreamedGame(handle: Long, host: KnownHost?, ringOpen: Bool
     return game
 }
 
+private const val CAST_STATUS_FAILED = 3
+
 /**
  * The stream in one line for the keep-alive's notification: size, rate, codec. The size is
  * [decoded], [rememberDecodedSize]'s, once a picture arrives: a host that scales sends less than
  * its mode.
  */
 @Composable
-internal fun rememberModeLine(handle: Long, decoded: IntArray?): String = remember(handle, decoded) {
-    val mode = NativeBridge.nativeVideoSize(handle)
-    val size = decoded ?: mode
-    val w = size?.getOrNull(0) ?: 0
-    val h = size?.getOrNull(1) ?: 0
-    val hz = mode?.getOrNull(2) ?: 0
-    listOfNotNull(
-        if (w > 0 && h > 0) "$w×$h" else null,
-        if (hz > 0) "$hz Hz" else null,
-        NativeBridge.nativeVideoCodecLabel(handle).takeIf { it.isNotEmpty() },
-    ).joinToString(" · ")
-}
+internal fun rememberModeLine(handle: Long, decoded: IntArray?, castPrefix: String? = null): String =
+    remember(handle, decoded, castPrefix) {
+        val mode = NativeBridge.nativeVideoSize(handle)
+        val size = decoded ?: mode
+        val w = size?.getOrNull(0) ?: 0
+        val h = size?.getOrNull(1) ?: 0
+        val hz = mode?.getOrNull(2) ?: 0
+        listOfNotNull(
+            castPrefix?.takeIf { it.isNotEmpty() },
+            if (w > 0 && h > 0) "$w×$h" else null,
+            if (hz > 0) "$hz Hz" else null,
+            NativeBridge.nativeVideoCodecLabel(handle).takeIf { it.isNotEmpty() },
+        ).joinToString(" · ")
+    }
 
 /** A picker nobody comes back from holds the host for nobody. Five minutes finds a file. */
 private const val PICK_HOLD_MS = 5 * 60_000L

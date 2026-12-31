@@ -165,6 +165,8 @@ internal fun TouchLibrary(
     header: (@Composable () -> Unit)? = null,
     /** Save a launcher file for each of these titles; the caller asks for the folder. */
     onLauncherFiles: (List<GameEntry>) -> Unit = {},
+    /** Open the Cast receiver picker on handhelds; null hides the button (TVs and screenshots). */
+    onCast: (() -> Unit)? = null,
 ) {
     val showsHidden = hidesFor != null && hidden != null
     var search by rememberSaveable { mutableStateOf("") }
@@ -201,6 +203,9 @@ internal fun TouchLibrary(
                     SearchField(search, onChange = { search = it }, onClose = closeSearch)
                 }
                 else -> ScreenTitle(stringResource(R.string.lib_title)) {
+                    if (onCast != null) {
+                        CastTopBarButton(target = CastSelection.target, onClick = onCast)
+                    }
                     IconButton(onClick = { searching = true }) {
                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.lib_search_titles))
                     }

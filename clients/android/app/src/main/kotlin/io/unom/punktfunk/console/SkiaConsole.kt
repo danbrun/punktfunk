@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import io.unom.punktfunk.CONNECT_TIMEOUT_MS
+import io.unom.punktfunk.CastSelection
 import io.unom.punktfunk.ConnectErrors
 import io.unom.punktfunk.DialSpec
 import io.unom.punktfunk.DisplayTargets
@@ -987,6 +988,7 @@ object SkiaConsole {
             promptsUnlock = !joins,
             overrides = entry?.overrides,
             pqPin = services.advertisedPq(fp),
+            castTarget = CastSelection.forStream(app),
         )
         // A host the dial saves by what it presented is named by its advert, else its address.
         val name = services.discovered.firstOrNull { it.host == addr && it.port == port }?.name ?: addr

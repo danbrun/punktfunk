@@ -40,7 +40,7 @@ internal class StreamPlanes(
     private val lowLatencyMode = settings.lowLatencyMode
 
     // A held session keeps its audio running and drains video while the app is away.
-    private val keepAlive = keepAliveSpanMs(settings, isTv) != null
+    private val keepAlive = keepAliveSpanMs(settings, isTv, casting = session.castTarget != null) != null
 
     // Mic only if the user enabled it AND granted RECORD_AUDIO (else the AAudio input fails).
     private val micWanted = settings.micEnabled && ContextCompat.checkSelfPermission(
@@ -107,6 +107,15 @@ internal class StreamPlanes(
             view.height,
         )
         NativeBridge.nativeStartAudio(handle, lowLatencyMode, isTv)
+        startMicIfGranted()
+    }
+
+    /** Start only the microphone uplink when video and audio are relayed to a Cast receiver. */
+    fun startMicOnly() {
+        startMicIfGranted()
+    }
+
+    private fun startMicIfGranted() {
         // The MIC grant is read live: a surface recreate re-runs this. Without it no capture opens;
         // the host never attached its mic service, and the indicator would announce a dead mic.
         if (micWanted && ui.accessGrants and SessionAccess.MIC != 0) {

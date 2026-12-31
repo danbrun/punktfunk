@@ -34,6 +34,8 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DoNotTouch
@@ -279,6 +281,10 @@ class RingActions(
     /** A mouse this device can capture, and the grab's toggle: Release input and Mouse mode. */
     val pointerCapture: () -> Boolean = { false },
     val toggleCapture: () -> Unit = {},
+    /** Cast relay: offered on phones and tablets, active receiver name, and picker opener. */
+    val castAvailable: () -> Boolean = { false },
+    val castTargetName: () -> String? = { null },
+    val openCastPicker: () -> Unit = {},
 )
 
 /**
@@ -439,6 +445,16 @@ internal fun spec(slot: SlotId, cfg: OverlayConfig, a: RingActions, ctx: Context
         "clipboard", ctx.getString(R.string.ring_clipboard), Icons.Filled.ContentCopy,
         enabled = false, reason = ctx.getString(R.string.ring_clipboard_unavailable),
     )
+    SlotId.Cast -> {
+        val active = a.castTargetName()
+        SlotSpec(
+            "cast", ctx.getString(R.string.ring_cast),
+            if (active != null) Icons.Filled.CastConnected else Icons.Filled.Cast,
+            enabled = a.castAvailable(),
+            reason = ctx.getString(R.string.ring_cast_unavailable),
+            state = active ?: ctx.getString(R.string.ring_cast_off),
+        )
+    }
     is SlotId.Host -> {
         val act = a.hostActions().firstOrNull { it.id == slot.actionId }
         // Three power actions, three glyphs: one icon on all three would read as one button.
@@ -715,6 +731,7 @@ private fun perform(slot: SlotId, state: RingState, cfg: OverlayConfig, actions:
             cfg.shortcut(slot.shortcutId)?.let { state.close(); actions.sendShortcut(it.keys) }
         }
         SlotId.ReleaseInput, SlotId.MouseMode -> { state.close(); actions.toggleCapture() }
+        SlotId.Cast -> { state.close(); actions.openCastPicker() }
         SlotId.Fullscreen, SlotId.Minimize, SlotId.Clipboard -> {}
     }
 }
@@ -1120,6 +1137,12 @@ private fun sheetRows(
         rows += SheetRowSpec(
             null, ctx.getString(R.string.android_ring_screens), ctx.getString(actions.screenLayout().label),
         ) { state.close(); actions.cycleScreens() }
+    }
+    if (actions.castAvailable()) {
+        val cast = spec(SlotId.Cast, cfg, actions, ctx)
+        rows += SheetRowSpec(null, cast.label, cast.state, cast.enabled) {
+            if (cast.enabled) { state.close(); actions.openCastPicker() }
+        }
     }
     val mic = spec(SlotId.Mic, cfg, actions, ctx)
     rows += SheetRowSpec(

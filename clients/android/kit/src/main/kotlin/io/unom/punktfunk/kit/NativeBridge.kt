@@ -1510,4 +1510,54 @@ object NativeBridge {
 
     /** A profile's picture, encoded, under the URL `FetchAvatar` named. */
     external fun nativeConsoleAvatar(handle: Long, url: String, bytes: ByteArray)
+
+    // ---- Cast relay (`0F5096E8`) & `_googlecast._tcp` discovery ----
+
+    const val CAST_STATUS_IDLE = 0
+    const val CAST_STATUS_CONNECTING = 1
+    const val CAST_STATUS_STREAMING = 2
+    const val CAST_STATUS_FAILED = 3
+
+    /** Start `_googlecast._tcp` browsing on the shared mDNS daemon (`0` on setup failure). */
+    external fun nativeCastDiscoveryStart(): Long
+
+    /** Poll newline-delimited `id␟name␟model␟addr␟port␟caps` receiver rows for [handle]. */
+    external fun nativeCastDiscoveryPoll(handle: Long): String
+
+    /** Trigger an immediate `_googlecast._tcp` PTR re-query on [handle]. */
+    external fun nativeCastDiscoveryRescan(handle: Long)
+
+    /** Stop and release one Cast discovery [handle]. */
+    external fun nativeCastDiscoveryStop(handle: Long)
+
+    /**
+     * Phase 1 pre-stream Cast handshake: launch `0F5096E8` at [addr]:[port] over [netHandle]
+     * (`0` = default route), negotiate codecs and target TV dimensions, park the live Cast
+     * session, and return JSON `{cast_handle, width, height, hz, refresh_mhz, codec_bits,
+     * selected_codec, max_bitrate_bps, max_pixels_per_sec}` or `{error}`.
+     */
+    external fun nativeCastOpenSession(
+        addr: String,
+        port: Int,
+        netHandle: Long,
+        deviceName: String,
+        model: String,
+        preferredCodec: Int,
+        targetDelayMs: Int,
+    ): String
+
+    /** Stop and discard a parked [castHandle] when the host connect fails or is cancelled. */
+    external fun nativeCastCloseSession(castHandle: Long)
+
+    /** Attach a parked [castHandle] onto connected session [handle] and start RTP/RTCP relay. */
+    external fun nativeAttachCast(handle: Long, castHandle: Long): Boolean
+
+    /** Stop an active Cast relay on [handle] and send `STOP` to the Chromecast receiver. */
+    external fun nativeStopCast(handle: Long)
+
+    /** Live Cast relay state on [handle]: `CAST_STATUS_IDLE`/`CONNECTING`/`STREAMING`/`FAILED`. */
+    external fun nativeCastStatus(handle: Long): Int
+
+    /** Machine token of the most recent Cast relay failure on [handle], or `""`. */
+    external fun nativeCastLastError(handle: Long): String
 }

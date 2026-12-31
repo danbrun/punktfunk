@@ -10,6 +10,17 @@ import io.unom.punktfunk.kit.ConnectRequest
 import io.unom.punktfunk.kit.DecodeNeed
 import io.unom.punktfunk.kit.NativeBridge
 import io.unom.punktfunk.kit.VideoDecoders
+import io.unom.punktfunk.kit.cast.CAST_MAX_HEIGHT
+import io.unom.punktfunk.kit.cast.CAST_MAX_WIDTH
+import io.unom.punktfunk.kit.cast.CastNetwork
+import io.unom.punktfunk.kit.cast.CastOpenResult
+import io.unom.punktfunk.kit.cast.CastOpenedSession
+import io.unom.punktfunk.kit.cast.CastTarget
+import io.unom.punktfunk.kit.cast.castAbrMaxMbps
+import io.unom.punktfunk.kit.cast.castAutomaticCodec
+import io.unom.punktfunk.kit.cast.castBaseMode
+import io.unom.punktfunk.kit.cast.castRefreshMilliHz
+import io.unom.punktfunk.kit.cast.parseCastOpenJson
 import io.unom.punktfunk.kit.library.GameOverrides
 import io.unom.punktfunk.kit.security.KnownHost
 import io.unom.punktfunk.kit.security.KnownHostStore
@@ -85,6 +96,7 @@ object SessionFactory {
             hostId = record?.id,
             redial = redial.takeUnless { padOnly },
             padOnly = padOnly,
+            castTarget = redial?.castTarget?.takeUnless { padOnly },
         )
     }
 
@@ -264,6 +276,140 @@ private fun dialNative(spec: DialSpec, request: ConnectRequest, unlock: Unlock?)
     }
 }
 
+@Volatile
+private var lastCastConnectError: String? = null
+
+internal fun takeCastConnectError(): String? =
+    lastCastConnectError.also { lastCastConnectError = null }
+
+@Volatile
+private var preOpenedCastSession: Pair<CastTarget, CastOpenedSession>? = null
+
+/** Stash a pre-opened Cast session for an immediate mid-stream redial so `0F5096E8` opens once. */
+internal fun stashPreOpenedCast(target: CastTarget, opened: CastOpenedSession) {
+    val prev = preOpenedCastSession
+    preOpenedCastSession = target to opened
+    if (prev != null && prev.second.castHandle != opened.castHandle) {
+        NativeBridge.nativeCastCloseSession(prev.second.castHandle)
+    }
+}
+
+private fun takePreOpenedCast(target: CastTarget): CastOpenedSession? {
+    val pair = preOpenedCastSession ?: return null
+    preOpenedCastSession = null
+    return if (pair.first.host == target.host && pair.first.port == target.port) {
+        pair.second
+    } else {
+        NativeBridge.nativeCastCloseSession(pair.second.castHandle)
+        null
+    }
+}
+
+internal fun openCastTarget(
+    context: Context,
+    target: CastTarget,
+    settings: Settings,
+): CastOpenResult {
+    val delayMs = 20
+    val json = NativeBridge.nativeCastOpenSession(
+        target.host,
+        target.port,
+        CastNetwork.shared(context).netHandle,
+        target.name,
+        target.model,
+        settings.preferredCodec(),
+        delayMs,
+    )
+    return parseCastOpenJson(json)
+}
+
+private suspend fun connectToHostWithCast(
+    context: Context,
+    spec: DialSpec,
+    settings: Settings,
+    said: ConnectRequest,
+    target: CastTarget,
+    unlock: Unlock?,
+): Long = withContext(Dispatchers.IO + NonCancellable) {
+    SessionGate.awaitClosed()
+    NativeBridge.nativeSetLowLatencyMode(settings.lowLatencyMode)
+    val opened = takePreOpenedCast(target) ?: when (val res = openCastTarget(context, target, settings)) {
+        is CastOpenResult.Ok -> res.session
+        is CastOpenResult.Failed -> {
+            lastCastConnectError = res.token
+            unlock?.wipe()
+            return@withContext 0L
+        }
+    }
+    var attached = false
+    try {
+        val base = castBaseMode(settings.width, settings.height, settings.hz, opened)
+        val (mode, view) = settings.streamAsk(base, spec.overrides) {
+            Triple(
+                opened.width.coerceAtMost(CAST_MAX_WIDTH),
+                opened.height.coerceAtMost(CAST_MAX_HEIGHT),
+                opened.hz.coerceIn(30, 60),
+            )
+        }
+        val (w, h, hz) = mode
+        val selected = opened.selectedCodec.takeIf { it != 0 }
+        val codecBits = selected?.let { it or 1 } ?: opened.codecBits
+        val preferredCodec = selected ?: castAutomaticCodec(opened.codecBits, settings.preferredCodec())
+        val abrMaxMbps = if (settings.bitrateKbps == 0) castAbrMaxMbps(opened.maxBitrateBps, w) else 0
+        val caps = "cast target=${target.name} (${target.model}) → ${w}x$h@$hz" +
+            " codecs=$codecBits selected=$selected prefer=$preferredCodec abrMax=$abrMaxMbps" +
+            " (lowLatency=${settings.lowLatencyMode})"
+        Log.i("pf.caps", caps)
+        runCatching { NativeBridge.nativeLogCaps(caps) }
+        val request = said.copy(
+            width = w,
+            height = h,
+            refreshHz = hz,
+            refreshMilliHz = castRefreshMilliHz(settings.hz, opened),
+            viewWidth = view?.first ?: 0,
+            viewHeight = view?.second ?: 0,
+            bitrateKbps = settings.bitrateKbps,
+            compositorPref = settings.compositor,
+            hdrEnabled = false,
+            tenBitSdr = false,
+            multiSliceOk = false,
+            framePartsOk = false,
+            studioRange = false,
+            audioChannels = 2,
+            audioRateHz = 0,
+            audioBits = 0,
+            videoCodecs = codecBits,
+            preferredCodec = preferredCodec,
+            keepHostAudio = settings.audioOutput != AudioOutput.CLIENT,
+            clientCursor = false,
+            videoFit = settings.videoFit,
+            hostScreen = settings.hostScreen,
+            displayWidthMm = 0,
+            displayHeightMm = 0,
+            monitorWidthMm = 0,
+            monitorHeightMm = 0,
+            abrMaxMbps = abrMaxMbps,
+            castRelay = true,
+        )
+        val handle = dialNative(spec, request, unlock)
+        if (handle != 0L) {
+            if (NativeBridge.nativeAttachCast(handle, opened.castHandle)) {
+                attached = true
+                return@withContext handle
+            }
+            val err = NativeBridge.nativeCastLastError(handle).ifEmpty { "cast-protocol" }
+            lastCastConnectError = err
+            NativeBridge.nativeClose(handle)
+            return@withContext 0L
+        }
+        0L
+    } finally {
+        if (!attached) {
+            NativeBridge.nativeCastCloseSession(opened.castHandle)
+        }
+    }
+}
+
 /**
  * The one place [NativeBridge.nativeConnect] is assembled, for [JniHostNative]. A pad session
  * sends [dialRequest] as it is and reads no decoder and no display. For a stream it derives the mode
@@ -288,6 +434,10 @@ suspend fun connectToHost(context: Context, spec: DialSpec, unlock: Unlock? = nu
             NativeBridge.nativeSetLowLatencyMode(settings.lowLatencyMode)
             dialNative(spec, said, unlock)
         }
+    }
+    val castTarget = spec.castTarget.takeIf { spec.deliveryFlags == 0 }
+    if (castTarget != null) {
+        return connectToHostWithCast(context, spec, settings, said, castTarget, unlock)
     }
     val base = settings.effectiveMode(context)
     val (mode, view) = settings.streamAsk(base, spec.overrides) {
