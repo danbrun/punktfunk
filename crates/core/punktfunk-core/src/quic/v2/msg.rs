@@ -1097,6 +1097,14 @@ pub struct VideoPause {
 
 v2_message!(VideoPause = reg::MSG_VIDEO_PAUSE, { 1 => paused });
 
+/// Both ends: one UTF-8 JSON signaling message for direct Cast WebRTC (`FEATURE_CAST_WEBRTC`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CastSignal {
+    pub payload: String,
+}
+
+v2_message!(CastSignal = reg::MSG_CAST_SIGNAL, { 1 => payload });
+
 impl FieldValue for [u8; 4] {
     fn put(&self, f: Fields, tag: u64) -> Fields {
         f.bytes(tag, self)
@@ -1169,6 +1177,7 @@ macro_rules! typed_v2_messages {
             $crate::quic::HostLoad,
             $crate::quic::v2::msg::AudioWanted,
             $crate::quic::v2::msg::VideoPause,
+            $crate::quic::v2::msg::CastSignal,
             $crate::quic::AudioState,
             $crate::quic::LaunchOutcome,
             $crate::quic::PadSlots,
@@ -1351,6 +1360,14 @@ mod tests {
         let newer = on.fields().bytes(9, &[7; 12]).into_body();
         assert_eq!(VideoPause::from_body(&newer).unwrap(), on);
         assert!(!VideoPause::from_body(&[]).unwrap().paused);
+    }
+
+    #[test]
+    fn cast_signal_round_trips() {
+        round_trip(CastSignal {
+            payload: r#"{"type":"ready","width":1920,"height":1080}"#.into(),
+        });
+        assert_eq!(CastSignal::from_body(&[]).unwrap().payload, "");
     }
 
     #[test]

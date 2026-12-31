@@ -337,10 +337,16 @@ impl DataPump {
         tracing::info!(paused = want, "video pause");
     }
 
-    /// What the loop starts from: a feed only where this client decides the rate.
+    /// What the loop starts from: a feed only where this client decides the rate and media rides
+    /// this QUIC session.
     fn start_loop(&self) -> PumpLoop {
+        let cast_webrtc = self
+            .shared
+            .host_caps()
+            .features
+            .has(crate::quic::v2::registry::FEATURE_CAST_WEBRTC);
         PumpLoop {
-            feed: (!self.shared.host_decides()).then(|| self.feed(Instant::now())),
+            feed: (!self.shared.host_decides() && !cast_webrtc).then(|| self.feed(Instant::now())),
             loss: loss_window::LossWindow::new(Instant::now()),
             jump: JumpToLive::new(),
             standing_lat: StandingLatency::new(),
@@ -1610,6 +1616,7 @@ mod tests {
                 access_tx: planes.access,
                 follows_caps: false,
                 caps_tx: planes.caps,
+                cast_signal_tx: planes.cast_signal,
                 hidout_tx: planes.datagram.hidout,
             }
             .run(),

@@ -40,6 +40,8 @@ pub(crate) struct PlaneTx {
     pub(crate) access: SyncSender<AccessUpdate>,
     /// Pushed by the control task only AFTER `shared.host_caps` holds the update.
     pub(crate) caps: SyncSender<()>,
+    /// Inbound JSON signaling messages for direct Cast WebRTC (`FEATURE_CAST_WEBRTC`).
+    pub(crate) cast_signal: std::sync::mpsc::Sender<String>,
 }
 
 /// The embedder's halves. A mutex per plane keeps [`NativeClient`](super::NativeClient) `Sync`:
@@ -73,6 +75,8 @@ pub(crate) struct PlaneRx {
     pub(crate) access: Mutex<Receiver<AccessUpdate>>,
     /// Wake-up plane for `next_caps_update`. Truth is `host_caps`.
     pub(crate) caps: Mutex<Receiver<()>>,
+    /// Inbound JSON signaling messages for direct Cast WebRTC (`FEATURE_CAST_WEBRTC`).
+    pub(crate) cast_signal: Mutex<Receiver<String>>,
 }
 
 /// Every side plane, each at its depth below.
@@ -95,6 +99,7 @@ pub(crate) fn channels() -> (PlaneTx, PlaneRx) {
     let (cursor_shape, cursor_shape_rx) = shape_queue();
     let (access, access_rx) = plane(ACCESS_QUEUE);
     let (caps, caps_rx) = plane(CAPS_QUEUE);
+    let (cast_signal, cast_signal_rx) = std::sync::mpsc::channel();
     let tx = PlaneTx {
         datagram: DatagramTx {
             audio,
@@ -112,6 +117,7 @@ pub(crate) fn channels() -> (PlaneTx, PlaneRx) {
         cursor_shape,
         access,
         caps,
+        cast_signal,
     };
     let rx = PlaneRx {
         audio: audio_rx,
@@ -128,6 +134,7 @@ pub(crate) fn channels() -> (PlaneTx, PlaneRx) {
         cursor_shape: cursor_shape_rx,
         access: access_rx,
         caps: caps_rx,
+        cast_signal: Mutex::new(cast_signal_rx),
     };
     (tx, rx)
 }

@@ -657,6 +657,9 @@ pub struct ConnectParams {
     /// host too old for pad sessions is
     /// [`RejectReason::HostNeedsUpdate`](crate::reject::RejectReason::HostNeedsUpdate).
     pub pad_only: bool,
+    /// Ask for direct host-to-Chromecast WebRTC media (`FEATURE_CAST_WEBRTC`). Media leaves the
+    /// host over WebRTC instead of QUIC; the control stream relays JSON signaling.
+    pub cast_webrtc: bool,
     /// The profile to play as: a host profile id. `None` lets the host choose
     /// ([`NativeClient::profile`] says which it did).
     pub profile: Option<String>,
@@ -792,6 +795,7 @@ impl ConnectParams {
             preset: None,
             probe_only: false,
             pad_only: false,
+            cast_webrtc: false,
             profile: None,
             take_over: false,
             screen_wish: None,
@@ -2405,6 +2409,27 @@ impl NativeClient {
     pub fn next_caps_update(&self, timeout: Duration) -> Result<u32> {
         pull(&self.planes.caps, timeout)?;
         Ok(self.caps_seq())
+    }
+
+    /// Whether both ends negotiated direct Cast WebRTC (`FEATURE_CAST_WEBRTC`).
+    pub fn cast_webrtc_enabled(&self) -> bool {
+        self.features()
+            .has(crate::quic::v2::registry::FEATURE_CAST_WEBRTC)
+    }
+
+    /// Send one JSON signaling message for direct Cast WebRTC over the control stream.
+    pub fn send_cast_signal(&self, payload: String) -> Result<()> {
+        if !self.cast_webrtc_enabled() {
+            return Err(PunktfunkError::Unsupported("cast webrtc signaling"));
+        }
+        self.ctrl_tx
+            .try_send(CtrlRequest::CastSignal(payload))
+            .map_err(|_| PunktfunkError::Closed)
+    }
+
+    /// Receive the next host JSON signaling message for direct Cast WebRTC.
+    pub fn next_cast_signal(&self, timeout: Duration) -> Result<String> {
+        pull(&self.planes.cast_signal, timeout)
     }
 
     /// The native features in force, the touchpad's live.

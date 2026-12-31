@@ -218,8 +218,6 @@ fn client_features(p: &ConnectParams) -> crate::quic::v2::features::FeatureSet {
         .with(registry::FEATURE_SCROLL_AXIS_UNITS)
         .with(registry::FEATURE_PCM_PARTS)
         .with(registry::FEATURE_VR_OFFER)
-        .with(registry::FEATURE_FRAME_REPORT)
-        .with(registry::FEATURE_HOST_DECIDES)
         .with(registry::FEATURE_HOST_LOAD)
         .with(registry::FEATURE_FILES)
         .with(registry::FEATURE_FILES_OPEN)
@@ -227,6 +225,14 @@ fn client_features(p: &ConnectParams) -> crate::quic::v2::features::FeatureSet {
         .with(registry::FEATURE_VIDEO_PAUSE)
         .with(registry::FEATURE_TAKEN_OVER)
         .with(registry::FEATURE_DEVICE_CODE);
+    if p.cast_webrtc {
+        // Direct Cast WebRTC carries media outside QUIC, so host/client ABR stay off.
+        set = set.with(registry::FEATURE_CAST_WEBRTC);
+    } else {
+        set = set
+            .with(registry::FEATURE_FRAME_REPORT)
+            .with(registry::FEATURE_HOST_DECIDES);
+    }
     // Triage switch: `PUNKTFUNK_TOUCHPAD=0` keeps the whole touchpad plane off.
     if crate::env_on("PUNKTFUNK_TOUCHPAD") != Some(false) {
         set = set

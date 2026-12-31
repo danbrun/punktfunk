@@ -373,6 +373,7 @@ pub(super) async fn run_pump(mut args: WorkerArgs) {
             access_tx: planes.access,
             follows_caps,
             caps_tx: planes.caps,
+            cast_signal_tx: planes.cast_signal,
             hidout_tx: planes.datagram.hidout.clone(),
         }
         .run(),
