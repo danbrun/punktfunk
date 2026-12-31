@@ -154,5 +154,19 @@
 	"android_redial_gave_up": "Toast when the automatic reconnect after a lost stream gives up. host: the host's name.",
 	"android_controller_back_again": "Shown for a few seconds after Android's Back while this device is a controller for a host. A second Back ends the connection.",
 	"android_controller_keep_open": "On the screen shown while this device is a controller for a host. Leaving the app ends the connection.",
-	"android_controller_no_motion": "Shown while this device is a controller for a host. Controller type is the label of player_gamepad."
+	"android_controller_no_motion": "Shown while this device is a controller for a host. Controller type is the label of player_gamepad.",
+	"android_cast_title": "Title of the Cast receiver picker dialog.",
+	"android_cast_this_device": "First row of the Cast receiver picker: play on this device itself.",
+	"android_cast_this_device_hint": "Caption under This device in the Cast receiver picker.",
+	"android_cast_searching": "Shown with a spinner in the Cast receiver picker before any receiver answers.",
+	"android_cast_manual_add": "Row in the Cast receiver picker that opens the manual IP address form.",
+	"android_cast_manual_title": "Title of the dialog that adds a Cast receiver by IP address.",
+	"android_cast_manual_address": "Label of the IP address field in the manual Cast receiver dialog.",
+	"android_cast_manual_name": "Label of the optional display-name field in the manual Cast receiver dialog.",
+	"android_cast_active_chip": "Pill or notification line while casting. device = the Cast receiver's name.",
+	"android_cast_stop": "Action in the Cast receiver picker that stops casting and returns to this device.",
+	"android_cast_a11y": "Screen-reader label of the Cast button in the top bar.",
+	"android_cast_failed": "Toast when a named Cast receiver could not be reached. device = the receiver's name.",
+	"android_cast_error_connect": "Error banner when connecting to a Cast receiver fails during dial.",
+	"android_cast_ended": "Toast when an active Cast receiver stops casting mid-stream. device = the receiver's name."
 }

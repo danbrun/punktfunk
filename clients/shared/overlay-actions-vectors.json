@@ -3,7 +3,7 @@
   "slot_ids": [
     "end_stream", "end_game", "disconnect_linger", "touch_mode", "keyboard", "stats", "mic", "pad",
     "send_text", "guide", "qam", "pad_mouse", "pad_type", "stream_mute", "swap_screens",
-    "release_input", "mouse_mode", "fullscreen", "minimize", "clipboard",
+    "release_input", "mouse_mode", "fullscreen", "minimize", "clipboard", "cast",
     "host:power.reboot", "shortcut:s2"
   ],
   "default_row": [

@@ -224,6 +224,11 @@ impl Slots {
                 reason: c::ring_clipboard_unavailable().into(),
                 ..plain("clipboard", c::ring_clipboard(), c::ring_clipboard_short())
             },
+            SlotId::Cast => Spec {
+                enabled: false,
+                reason: c::ring_cast_unavailable().into(),
+                ..plain("cast", c::ring_cast(), c::ring_cast_short())
+            },
             SlotId::Guide => plain("guide", c::ring_guide(), c::ring_guide_short()),
             SlotId::Qam => plain("qam", c::ring_qam(), c::ring_qam_short()),
             SlotId::PadMouse => Spec {

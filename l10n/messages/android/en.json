@@ -203,5 +203,19 @@
 	"android_redial_gave_up": "Lost the connection to {host} — the host may be asleep. Wake it to reconnect.",
 	"android_controller_back_again": "Go back once more to disconnect.",
 	"android_controller_keep_open": "Your controllers reach the host only while this screen is open.",
-	"android_controller_no_motion": "Motion controls won't work with this controller type. Set Controller type to DualSense."
+	"android_controller_no_motion": "Motion controls won't work with this controller type. Set Controller type to DualSense.",
+	"android_cast_title": "Cast to",
+	"android_cast_this_device": "This device",
+	"android_cast_this_device_hint": "Show the stream on this device's screen.",
+	"android_cast_searching": "Looking for Cast receivers on Wi-Fi…",
+	"android_cast_manual_add": "Add by IP address…",
+	"android_cast_manual_title": "Cast to IP address",
+	"android_cast_manual_address": "IP address",
+	"android_cast_manual_name": "Name (optional)",
+	"android_cast_active_chip": "Casting to {device}",
+	"android_cast_stop": "Stop casting",
+	"android_cast_a11y": "Cast stream",
+	"android_cast_failed": "Couldn't reach {device} on Wi-Fi. Check that it's awake on this network.",
+	"android_cast_error_connect": "Couldn't connect to the Cast receiver. Check that it's on the same Wi-Fi network.",
+	"android_cast_ended": "{device} stopped casting."
 }
