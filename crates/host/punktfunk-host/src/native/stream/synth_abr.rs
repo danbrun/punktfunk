@@ -351,6 +351,7 @@ pub(crate) fn synthetic_abr_stream(ctx: SynthAbrContext) -> Result<()> {
         counters: counters.clone(),
         record: record.clone(),
         decided: decided.clone(),
+        cast_direct: None,
     };
     let send_thread = std::thread::Builder::new()
         .name("punktfunk-send".into())

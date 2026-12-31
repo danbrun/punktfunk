@@ -370,6 +370,7 @@ async fn serve(
                 counters: who.counters.clone(),
                 audio_epochs: None,
                 pcm_parts: false,
+                cast_direct: None,
             };
             spawn_sound(args, seq)
         });

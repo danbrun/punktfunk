@@ -231,6 +231,7 @@ pub(super) fn spawn_audio_plane(
     >,
     pcm_parts: bool,
     keeps_host: bool,
+    cast_direct: Option<Arc<crate::native::cast_direct::CastDirectHub>>,
 ) {
     if !source.captures_sound() {
         return;
@@ -273,6 +274,7 @@ pub(super) fn spawn_audio_plane(
             counters,
             audio_epochs,
             pcm_parts,
+            cast_direct,
         };
         audio_thread(args, 0);
     });
@@ -386,6 +388,7 @@ pub(super) fn spawn_planes(
         n.features
             .has(punktfunk_core::quic::v2::registry::FEATURE_PCM_PARTS),
         keeps_host,
+        wired.shared.cast_direct.clone(),
     );
     // Also for a stream that starts SDR on a display lit in HDR: a decoder rebuilt when its
     // content turns HDR is configured before the capture's own metadata arrives. A joiner's

@@ -146,6 +146,8 @@ pub(super) struct PlaneArgs {
         Option<tokio::sync::mpsc::UnboundedSender<punktfunk_core::quic::v2::msg::AudioConfig>>,
     /// The session runs `FEATURE_PCM_PARTS`: a PCM frame over one datagram leaves as parts.
     pub pcm_parts: bool,
+    /// Direct LAN Cast Streaming hub when `FEATURE_CAST_DIRECT` is negotiated.
+    pub cast_direct: Option<Arc<crate::native::cast_direct::CastDirectHub>>,
 }
 
 /// [`run_plane`] on the session's plane. A lossless plane whose capture loses its rate runs on
@@ -904,6 +906,15 @@ fn run_plane(args: &PlaneArgs, plane: super::handshake::AudioPlane, seq_io: &mut
                 wire.forget_predecessor();
                 asm.fade_in_next();
                 continue;
+            }
+            if let Some(cd) = &args.cast_direct {
+                if cd.is_active() {
+                    cd.push_audio_pcm(fmt.rate_hz, fmt.channels, frame.samples);
+                    wire.forget_predecessor();
+                    egress.departed(now, late, infilled, &args.counters);
+                    pacer.sent();
+                    continue;
+                }
             }
             // No datagrams for the rest of the connection: the send arm below would say so
             // once a datagram is built, but `0xD4` builds none without a size.

@@ -1415,6 +1415,13 @@ fn server_hello(
     if pauses && n.conn.as_quic().is_some() && vr.is_none() && !n.first.probe_only {
         offered = offered.with(punktfunk_core::quic::v2::registry::FEATURE_VIDEO_PAUSE);
     }
+    let cast_direct_ok = matches!(
+        n.source,
+        Punktfunk1Source::Virtual | Punktfunk1Source::Software
+    );
+    if cast_direct_ok && n.conn.as_quic().is_some() && vr.is_none() && !n.first.probe_only {
+        offered = offered.with(punktfunk_core::quic::v2::registry::FEATURE_CAST_DIRECT);
+    }
     // The bit the audio plane resolved on ([`pcm_parts`]): the sender reads it back.
     if !n.conn.is_web() {
         offered = offered.with(punktfunk_core::quic::v2::registry::FEATURE_PCM_PARTS);

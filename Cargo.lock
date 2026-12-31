@@ -3920,6 +3920,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "pf-cast"
+version = "0.49.0"
+dependencies = [
+ "aes",
+ "async-channel",
+ "ctr",
+ "mdns-sd",
+ "pf-bitstream",
+ "pf-client-core",
+ "pf-video-codec",
+ "proptest",
+ "punktfunk-core",
+ "rcgen",
+ "rustls",
+ "serde",
+ "serde_json",
+ "socket2",
+ "thiserror 2.0.21",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
 name = "pf-client-core"
 version = "0.49.0"
 dependencies = [
@@ -4869,15 +4892,19 @@ dependencies = [
  "log",
  "ndk",
  "ndk-sys",
+ "opus",
  "pf-bitstream",
+ "pf-cast",
  "pf-client-core",
  "pf-client-video",
  "pf-console-ui",
  "pf-l10n",
+ "pf-video-codec",
  "punktfunk-core",
  "serde",
  "serde_json",
  "skia-safe",
+ "socket2",
  "tracing",
  "uac-host",
  "usbfs-iso",
@@ -5070,6 +5097,7 @@ dependencies = [
  "opus",
  "pf-audio",
  "pf-capture",
+ "pf-cast",
  "pf-client-core",
  "pf-clipboard",
  "pf-driver-proto",

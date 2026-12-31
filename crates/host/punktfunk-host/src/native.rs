@@ -50,6 +50,7 @@ use access::{access_lifecycle, remaining_secs_wire};
 /// The facts of every session's frames, and each session's record of them.
 pub(crate) mod abr;
 mod audio;
+mod cast_direct;
 
 /// Bitrate and FEC policy: resolved rates, the PyroWave pin, the encoder ceiling, adaptive FEC.
 mod bitrate;
@@ -2142,6 +2143,23 @@ async fn wire_session(
         ),
     );
     shared.decided = n.terms.host_decides.then(Arc::default);
+    let cast_direct_rx = if n
+        .features
+        .has(punktfunk_core::quic::v2::registry::FEATURE_CAST_DIRECT)
+    {
+        let (reply_tx, reply_rx) = tokio::sync::mpsc::unbounded_channel();
+        let hub = Arc::new(cast_direct::CastDirectHub::new(
+            agreed.codec,
+            scope.life().stop_flag().clone(),
+            control_ends.keyframe_tx.clone(),
+            shared.arrival_poke.clone(),
+            reply_tx,
+        ));
+        shared.cast_direct = Some(hub);
+        Some(reply_rx)
+    } else {
+        None
+    };
     if !n.probe_only {
         let device = (who.fp_hex.as_deref(), conn.remote_address().ip());
         shared.record = begin_record(n, device, shared.decided.clone());
@@ -2206,6 +2224,7 @@ async fn wire_session(
         audio_config_rx,
         pad_rx,
         launch_outcome_rx,
+        cast_direct_rx,
     };
     spawn_control(scope, host, who, agreed, to_control);
     let client_name = client_name(&host.np, who.fp_hex.as_deref(), &n.terms.hello);
@@ -2417,6 +2436,7 @@ struct ToControl {
         tokio::sync::mpsc::UnboundedReceiver<punktfunk_core::quic::v2::msg::AudioConfig>,
     pad_rx: tokio::sync::mpsc::UnboundedReceiver<input::PadToClient>,
     launch_outcome_rx: tokio::sync::mpsc::UnboundedReceiver<punktfunk_core::quic::LaunchOutcome>,
+    cast_direct_rx: Option<tokio::sync::mpsc::UnboundedReceiver<String>>,
 }
 
 /// The control task, over the handshake's control stream.
@@ -2448,6 +2468,7 @@ fn spawn_control(
         audio_config_rx,
         pad_rx,
         launch_outcome_rx,
+        cast_direct_rx,
     } = to;
     // Only sources that can keep encoder and packetizer FEC in one wire budget adapt it.
     // Synthetic-abr derives frame bytes from FEC every frame; the virtual path publishes
@@ -2519,6 +2540,7 @@ fn spawn_control(
             .has(punktfunk_core::quic::v2::registry::FEATURE_HOST_LOAD)
             .then(crate::telemetry::host_load::subscribe),
         takes_pause: features.has(punktfunk_core::quic::v2::registry::FEATURE_VIDEO_PAUSE),
+        cast_direct_rx,
         peer: conn.remote_address().ip(),
         plane: conn.plane(),
         counters: who.counters.clone(),

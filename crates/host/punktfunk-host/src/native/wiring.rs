@@ -217,6 +217,8 @@ pub(crate) struct SessionShared {
     pub(crate) record: Option<crate::native::abr::Recorder>,
     /// What the host's rule decided; `None` where the client's controller asks for the rate.
     pub(crate) decided: Option<Arc<crate::native::abr::Decided>>,
+    /// Direct LAN Cast Streaming hub when `FEATURE_CAST_DIRECT` is negotiated.
+    pub(crate) cast_direct: Option<Arc<crate::native::cast_direct::CastDirectHub>>,
 }
 
 /// [`SessionShared::acked`] before the client confirmed a frame.
@@ -446,6 +448,7 @@ impl SessionWiring {
                 sinks: Arc::new(AtomicU8::new(sinks)),
                 record: None,
                 decided: None,
+                cast_direct: None,
             },
         }
     }

@@ -344,6 +344,8 @@ pub(super) struct Task {
     pub(super) load: Option<tokio::sync::watch::Receiver<Option<HostLoad>>>,
     /// Both ends agreed on pauses of the video (`FEATURE_VIDEO_PAUSE`).
     pub(super) takes_pause: bool,
+    /// Replies from the direct LAN Cast Streaming hub (`FEATURE_CAST_DIRECT`).
+    pub(super) cast_direct_rx: Option<tokio::sync::mpsc::UnboundedReceiver<String>>,
     /// Named on the per-minute `link health` line, so a journal sorts by client.
     pub(super) peer: std::net::IpAddr,
     /// Which plane carries this session; named on grant-drop warnings.
@@ -465,6 +467,8 @@ struct Closed {
     caps: bool,
     /// The stream and the display's Steam watch hold the senders; the watch may outlive the stream.
     start: bool,
+    /// Direct Cast hub replies closed.
+    cast_direct: bool,
 }
 
 /// One session's control task: the [`Task`] it was handed and what the `select!` keeps
@@ -605,6 +609,18 @@ pub(super) async fn run(task: Task) {
             next = drag::next(&mut c.drag) => c.on_drag_next(next).await,
             retarget = c.task.ends.retarget_rx.recv() => c.on_retarget(retarget).await,
             gap = c.task.ends.gap_rx.recv() => c.on_gap(gap).await,
+            msg = async {
+                match c.task.cast_direct_rx.as_mut() {
+                    Some(rx) => rx.recv().await,
+                    None => std::future::pending().await,
+                }
+            }, if !c.closed.cast_direct => match msg {
+                Some(payload) => c.send(&v2msg::CastDirect { payload }).await,
+                None => {
+                    c.closed.cast_direct = true;
+                    Ok(())
+                }
+            },
             line = next_told(&mut c.lines, c.line_at) => c.on_line(line).await,
             load = next_told(&mut c.task.load, c.load_at) => c.on_load(load).await,
             _ = c.link_tick.tick() => {

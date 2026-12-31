@@ -1517,6 +1517,9 @@ fn start_send(
     let frame_tx = Arc::new(frame_tx);
     let (hook, asks) = super::send::resend_hook(&frame_tx);
     *wiring.resend.lock().unwrap_or_else(|e| e.into_inner()) = Some(hook);
+    if let Some(cd) = &wiring.cast_direct {
+        cd.set_codec(codec);
+    }
     let stats = SendStats {
         rec: facts.stats.clone(),
         mode: shared.live_mode.clone(),
@@ -1537,6 +1540,7 @@ fn start_send(
         counters: facts.counters.clone(),
         record: shared.record.clone(),
         decided: shared.decided.clone(),
+        cast_direct: wiring.cast_direct.clone(),
     };
     let (session, probe_rx) = ramp.finish()?;
     let stop = facts.life.stop_flag().clone();
@@ -1848,6 +1852,7 @@ mod tests {
             sinks: Arc::default(),
             record: None,
             decided: None,
+            cast_direct: None,
         };
         let common = StreamCommon {
             session,
@@ -2805,6 +2810,7 @@ mod tests {
                 None,
                 false,
                 false,
+                None,
             );
             let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
             let sink = loop {

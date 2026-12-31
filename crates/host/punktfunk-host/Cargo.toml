@@ -67,6 +67,8 @@ pf-audio = { path = "../pf-audio" }
 # Virtual-display orchestration (per-compositor Linux backends + the Windows IddCx driver backend),
 # including the DDC panel control and the KWin zkde protocol.
 pf-vdisplay = { path = "../pf-vdisplay" }
+# Cast Streaming (0F5096E8) RTP/RTCP media sender for direct LAN Cast (`FEATURE_CAST_DIRECT`).
+pf-cast = { path = "../../client/pf-cast" }
 # Shared clipboard (design/clipboard-and-file-transfer.md §4): the per-OS session-clipboard
 # backends + coordinator. Portable dep — the crate's facade (policy / ClipCoordCmd / start)
 # compiles everywhere; the backends are cfg-gated inside it.

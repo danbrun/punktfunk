@@ -332,6 +332,8 @@ pub(super) struct SendStats {
     pub(super) record: Option<crate::native::abr::Recorder>,
     /// The pace the host's rule decided, where it decides.
     pub(super) decided: Option<Arc<crate::native::abr::Decided>>,
+    /// Direct LAN Cast Streaming hub when `FEATURE_CAST_DIRECT` is negotiated.
+    pub(super) cast_direct: Option<Arc<crate::native::cast_direct::CastDirectHub>>,
 }
 
 /// Whether this session may accept a mid-stream `Reconfigure`.
@@ -737,34 +739,88 @@ impl SendLoop {
         }
         let outcome = match send_msg {
             SendMsg::Frame(FrameMsg { data, meta: m }) => {
-                let sent = paced_submit(
-                    &mut self.session,
-                    &data,
-                    m.capture_ns,
-                    // HOST_CAP2_REPEAT_MARK makes the bit's absence mean "new content".
-                    m.flags
-                        | if m.repeat {
-                            punktfunk_core::packet::USER_FLAG_REPEAT
-                        } else {
-                            0
-                        },
-                    m.frame_index,
-                    &mut self.pacer,
-                    // A further screen's frames are not NACKed: its lane asks for a keyframe.
-                    (m.stream == 0).then_some(&mut self.ring),
-                );
-                // Sent: the buffer goes back for the encoder's next AU.
-                pf_encode::au_pool::give(data);
-                sent.map(|stat| Some((m, stat)))
+                if let Some(cd) = &self.stats.cast_direct {
+                    if cd.is_active() {
+                        if m.stream == 0 && (m.flags & FLAG_PROBE as u32) == 0 {
+                            cd.push_video(
+                                m.frame_index,
+                                m.capture_ns,
+                                (m.flags & u32::from(FLAG_SOF)) != 0,
+                                &data,
+                            );
+                        }
+                        pf_encode::au_pool::give(data);
+                        Ok(Some((
+                            m,
+                            PaceStat {
+                                spread_us: 0,
+                                paced: false,
+                                hand_off: Default::default(),
+                            },
+                        )))
+                    } else {
+                        let sent = paced_submit(
+                            &mut self.session,
+                            &data,
+                            m.capture_ns,
+                            // HOST_CAP2_REPEAT_MARK makes the bit's absence mean "new content".
+                            m.flags
+                                | if m.repeat {
+                                    punktfunk_core::packet::USER_FLAG_REPEAT
+                                } else {
+                                    0
+                                },
+                            m.frame_index,
+                            &mut self.pacer,
+                            // A further screen's frames are not NACKed: its lane asks for a keyframe.
+                            (m.stream == 0).then_some(&mut self.ring),
+                        );
+                        // Sent: the buffer goes back for the encoder's next AU.
+                        pf_encode::au_pool::give(data);
+                        sent.map(|stat| Some((m, stat)))
+                    }
+                } else {
+                    let sent = paced_submit(
+                        &mut self.session,
+                        &data,
+                        m.capture_ns,
+                        // HOST_CAP2_REPEAT_MARK makes the bit's absence mean "new content".
+                        m.flags
+                            | if m.repeat {
+                                punktfunk_core::packet::USER_FLAG_REPEAT
+                            } else {
+                                0
+                            },
+                        m.frame_index,
+                        &mut self.pacer,
+                        // A further screen's frames are not NACKed: its lane asks for a keyframe.
+                        (m.stream == 0).then_some(&mut self.ring),
+                    );
+                    // Sent: the buffer goes back for the encoder's next AU.
+                    pf_encode::au_pool::give(data);
+                    sent.map(|stat| Some((m, stat)))
+                }
             }
-            SendMsg::Chunk(c) => handle_chunk(
-                &mut self.session,
-                &mut self.streamed,
-                c,
-                self.slice_wire,
-                &mut self.pacer,
-                &mut self.ring,
-            ),
+            SendMsg::Chunk(c) => {
+                if self
+                    .stats
+                    .cast_direct
+                    .as_ref()
+                    .is_some_and(|cd| cd.is_active())
+                {
+                    pf_encode::au_pool::give(c.data);
+                    Ok(None)
+                } else {
+                    handle_chunk(
+                        &mut self.session,
+                        &mut self.streamed,
+                        c,
+                        self.slice_wire,
+                        &mut self.pacer,
+                        &mut self.ring,
+                    )
+                }
+            }
             SendMsg::Resend | SendMsg::Train => Ok(None),
         };
         match outcome {
@@ -1187,6 +1243,7 @@ mod tests {
             counters: counters.clone(),
             record,
             decided,
+            cast_direct: None,
         };
         let thread = std::thread::spawn({
             let stop = stop.clone();

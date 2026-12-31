@@ -19,6 +19,11 @@ impl ControlTask {
             self.on_screens(req)
         } else if let Ok(req) = decode::<v2msg::VideoPause>(ty, &body) {
             self.on_video_pause(req)
+        } else if let Ok(cd) = decode::<v2msg::CastDirect>(ty, &body) {
+            if let Some(hub) = &self.task.shared.cast_direct {
+                hub.on_client_json(&cd.payload);
+            }
+            Ok(())
         } else if let Ok(req) = decode::<SetBitrate>(ty, &body) {
             self.on_set_bitrate(req).await
         } else if let Ok(ack) = decode::<punktfunk_core::quic::ShardPayloadAck>(ty, &body) {
