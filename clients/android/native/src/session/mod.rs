@@ -75,6 +75,9 @@ pub(crate) struct SessionHandle {
     /// asks the host for a keyframe every `FLUSH_COOLDOWN` for the whole background stay. Reuses
     /// [`VideoThread`] because it is the same contract — a flag and a join.
     drain: PlaneSlot<VideoThread>,
+    /// Zero-decode Cast Streaming (`0F5096E8`) relay onto a local Chromecast receiver.
+    pub(crate) cast: PlaneSlot<crate::cast_relay::CastRelay>,
+    pub(crate) cast_status: Arc<crate::cast_relay::CastStatusCell>,
     #[cfg(target_os = "android")]
     audio: PlaneSlot<crate::audio::AudioPlayback>,
     #[cfg(target_os = "android")]
@@ -364,10 +367,19 @@ impl SessionHandle {
     pub(crate) fn stop_pad_audio(&self) {
         self.pad_audio.iter().for_each(PlaneSlot::stop);
     }
+
+    /// Stop local video decode, background drain, and local speaker playback before attaching Cast.
+    pub(crate) fn stop_local_media_for_cast(&self) {
+        self.video.stop();
+        self.drain.stop();
+        #[cfg(target_os = "android")]
+        self.audio.stop();
+    }
 }
 
 impl Drop for SessionHandle {
     fn drop(&mut self) {
+        self.cast.stop();
         self.video.stop();
         self.drain.stop();
         #[cfg(target_os = "android")]

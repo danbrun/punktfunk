@@ -68,6 +68,10 @@ mod decode;
 // Gated like `pf_client_core::discovery`, the browse it folds: the Linux and Windows host builds
 // link the JNI seam and run its tests. Kotlin only ever calls it on device.
 #[cfg(any(target_os = "linux", windows, target_os = "android"))]
+mod cast_discovery;
+mod cast_net;
+mod cast_relay;
+#[cfg(any(target_os = "linux", windows, target_os = "android"))]
 mod discovery;
 // `decode`'s per-piece feed rules, `test`-gated like `au_intake` so their table runs off-device.
 #[cfg(any(target_os = "android", test))]

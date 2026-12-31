@@ -35,6 +35,10 @@ log = "0.4"
 pf-client-core = { path = "../../../crates/client/pf-client-core", default-features = false, features = [
     "discovery",
 ] }
+pf-cast = { path = "../../../crates/client/pf-cast" }
+pf-video-codec = { path = "../../../crates/core/pf-video-codec" }
+opus = "0.4"
+socket2 = { version = "0.6", features = ["all"] }
 async-channel = "2"
 # The stats overlay's warning lines and the PyroWave quality row read their text from the shared
 # messages.

@@ -438,7 +438,8 @@ pub extern "system" fn Java_io_unom_punktfunk_kit_NativeBridge_nativeVideoStatsL
         let Some(h) = SESSIONS.get(handle) else {
             return Ok(JString::default());
         };
-        if !h.video.running() {
+        let casting = h.cast.running();
+        if !h.video.running() && !casting {
             return Ok(JString::default()); // not streaming → no stats
         }
         let preset = preset.try_to_string(env).unwrap_or_default();
@@ -463,13 +464,15 @@ pub extern "system" fn Java_io_unom_punktfunk_kit_NativeBridge_nativeVideoStatsL
                 role: Role::Warn,
             });
         }
-        if let Some(text) = panel_warning(panel_hz, panel_mode_hz, s.refresh_hz, s.received) {
-            s.extras.push(Extra {
-                text,
-                tier: StatsVerbosity::Compact,
-                advanced_only: false,
-                role: Role::Warn,
-            });
+        if !casting {
+            if let Some(text) = panel_warning(panel_hz, panel_mode_hz, s.refresh_hz, s.received) {
+                s.extras.push(Extra {
+                    text,
+                    tier: StatsVerbosity::Compact,
+                    advanced_only: false,
+                    role: Role::Warn,
+                });
+            }
         }
         h.stats
             .keep_sample(sample_of(&s, &h.stats.newest(), judder));
