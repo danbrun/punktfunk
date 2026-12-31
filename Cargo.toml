@@ -23,6 +23,7 @@ members = [
     "crates/codec/pyrowave-sys",
     "crates/codec/libvpl-sys",
     "crates/client/punktfunk-ffi",
+    "crates/client/pf-cast",
     "crates/client/pf-client-core",
     "crates/client/pf-client-video",
     "crates/client/pf-presenter",

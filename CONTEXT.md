@@ -257,6 +257,10 @@ Where the host decides the rate, an encoder over one is asked for less by as muc
 **Turn**: the time one frame has a path to itself, where several sessions whose rate the host
 decides share it. A frame waits for the turn before its own to end.
 
+**Cast relay**: forwarding a session's encoded video frames and Opus sound straight to a Cast
+receiver on the local network, without decoding the picture on the client device. Input,
+controller feedback and the microphone stay on the client device.
+
 ## VR
 
 **VR session**: a session where both ends set the VR feature bit. The client has a headset; the

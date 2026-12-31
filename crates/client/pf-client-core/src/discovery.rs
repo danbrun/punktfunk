@@ -10,9 +10,45 @@
 use crate::trust::same_pin;
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 use std::future::Future;
-use std::sync::Arc;
+use std::ops::Deref;
+use std::sync::{Arc, Mutex, Weak};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
+
+/// Shared mDNS daemon across concurrent browses (`_punktfunk._udp` and `_googlecast._tcp`).
+///
+/// One process binds `:5353` once. Dropping the last handle shuts the daemon down.
+pub struct SharedDaemon(ServiceDaemon);
+
+impl Deref for SharedDaemon {
+    type Target = ServiceDaemon;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Drop for SharedDaemon {
+    fn drop(&mut self) {
+        let _ = self.0.shutdown();
+    }
+}
+
+static SHARED_DAEMON: Mutex<Weak<SharedDaemon>> = Mutex::new(Weak::new());
+
+/// Retain the process-wide [`ServiceDaemon`], starting one when none is live.
+pub fn shared_daemon() -> Option<Arc<SharedDaemon>> {
+    let mut slot = SHARED_DAEMON.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(live) = slot.upgrade() {
+        return Some(live);
+    }
+    let daemon = ServiceDaemon::new()
+        .inspect_err(|e| tracing::warn!(error = %e, "mDNS daemon failed — discovery disabled"))
+        .ok()?;
+    let shared = Arc::new(SharedDaemon(daemon));
+    *slot = Arc::downgrade(&shared);
+    Some(shared)
+}
 
 /// DNS-SD type hosts advertise. See host crate `punktfunk_host::hostsys::discovery`.
 const SERVICE_TYPE: &str = "_punktfunk._udp.local.";
@@ -245,14 +281,11 @@ pub fn try_browse() -> Option<(async_channel::Receiver<DiscoveryEvent>, Rescan)>
 fn try_browse_with(
     wake: impl Fn() + Send + 'static,
 ) -> Option<(async_channel::Receiver<DiscoveryEvent>, Rescan)> {
-    let daemon = ServiceDaemon::new()
-        .inspect_err(|e| tracing::warn!(error = %e, "mDNS daemon failed — discovery disabled"))
-        .ok()?;
+    let daemon = shared_daemon()?;
     let mut receiver = match daemon.browse(SERVICE_TYPE) {
         Ok(r) => r,
         Err(e) => {
             tracing::warn!(error = %e, "mDNS browse failed — discovery disabled");
-            let _ = daemon.shutdown();
             return None;
         }
     };
@@ -342,11 +375,10 @@ fn try_browse_with(
                 }
                 wake();
             }
-            let _ = worker.shutdown();
+            drop(worker);
         });
     if let Err(e) = spawned {
         tracing::warn!(error = %e, "mDNS worker did not start — discovery disabled");
-        let _ = daemon.shutdown();
         return None;
     }
     Some((rx, rescan))
