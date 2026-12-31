@@ -28,9 +28,10 @@ object ConnectErrors {
      */
     @StringRes
     fun connectMessage(token: String, requestAccess: Boolean): Int =
-        shared(token) ?: when (token) {
-            "crypto" -> R.string.dial_fingerprint_changed
-            "timeout", "io", "" ->
+        shared(token) ?: when {
+            token == "crypto" -> R.string.dial_fingerprint_changed
+            token.startsWith("cast-") -> R.string.android_cast_error_connect
+            token == "timeout" || token == "io" || token.isEmpty() ->
                 if (requestAccess) R.string.error_request_failed else transport(token)
             else -> R.string.android_error_connect_check_address
         }

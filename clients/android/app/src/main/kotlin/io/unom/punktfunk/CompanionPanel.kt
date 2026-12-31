@@ -394,9 +394,10 @@ private fun ActionsPage(cfg: OverlayConfig, actions: RingActions, haptics: Conso
     ExpireRingHint(state)
     // End game only while this device's launch is on the stream: a dimmed tile says nothing.
     val endGame = listOfNotNull(SlotId.EndGame.takeIf { actions.streamedGame() != null })
+    val sessionSlots = if (actions.castAvailable()) SESSION_SLOTS + SlotId.Cast else SESSION_SLOTS
     val host = actions.hostActions().map { SlotId.Host(it.id) } + cfg.shortcuts.map { SlotId.Shortcut(it.id) }
     val groups = listOf(
-        ActionGroup("session", R.string.android_companion_group_session, SESSION_SLOTS),
+        ActionGroup("session", R.string.android_companion_group_session, sessionSlots),
         ActionGroup("host", R.string.android_companion_group_host, host),
         ActionGroup("leave", R.string.android_companion_group_leave, endGame + EXIT_SLOTS),
     ).filter { it.slots.isNotEmpty() }

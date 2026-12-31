@@ -136,6 +136,7 @@ internal fun ConnectGrid(
     autoWake: Boolean,
     onRescan: () -> Unit,
     onAddHost: () -> Unit,
+    onCast: (() -> Unit)? = null,
 ) {
     // "Connect with" is a one-off on every card: it never rebinds the host. Rebinding is the
     // host page's.
@@ -187,7 +188,11 @@ internal fun ConnectGrid(
     val res = LocalContext.current.resources
 
     Column(Modifier.fillMaxSize()) {
-        ScreenTitle(stringResource(R.string.hosts_tab))
+        ScreenTitle(stringResource(R.string.hosts_tab)) {
+            if (onCast != null) {
+                CastTopBarButton(target = CastSelection.target, onClick = onCast)
+            }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyVerticalGrid(
                 // One column on a phone, two or more on a tablet.

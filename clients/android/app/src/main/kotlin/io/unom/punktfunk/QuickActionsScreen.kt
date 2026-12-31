@@ -381,6 +381,7 @@ internal fun previewActionsIn(ctx: Context) = RingActions(
     currentMode = { intArrayOf(1920, 1080, 60) }, requestMode = { _, _, _ -> },
     screenLayouts = { ScreenLayout.entries },
     pointerCapture = { true },
+    castAvailable = { !isTvDevice(ctx) },
 )
 
 /** One catalogue entry. [dim]: never on this device, though a preset made elsewhere may pick it. */
@@ -392,6 +393,7 @@ internal data class SlotGroup(val title: String, val options: List<SlotOption>)
  *  ([forShortcut]) starts on Quick actions itself instead. */
 internal fun slotGroups(cfg: OverlayConfig, ctx: Context, forShortcut: Boolean = false): List<SlotGroup> {
     fun t(@StringRes id: Int) = ctx.getString(id)
+    val tv = isTvDevice(ctx)
     val g = mutableListOf(
         SlotGroup(t(R.string.ring_group_session), listOfNotNull(
             SlotOption("ring", t(R.string.ring_open_ring)).takeIf { forShortcut },
@@ -415,6 +417,12 @@ internal fun slotGroups(cfg: OverlayConfig, ctx: Context, forShortcut: Boolean =
         SlotGroup(t(R.string.ring_group_view), listOf(
             SlotOption("stats", t(R.string.ring_stats)),
             SlotOption("swap_screens", t(R.string.android_ring_screens), t(R.string.android_ring_screens_note)),
+            SlotOption(
+                "cast",
+                t(R.string.ring_cast),
+                t(if (tv) R.string.ring_cast_unavailable else R.string.ring_cast_note),
+                dim = tv,
+            ),
             SlotOption("fullscreen", t(R.string.ring_fullscreen), t(R.string.ring_no_window), dim = true),
             SlotOption("minimize", t(R.string.ring_minimize), t(R.string.ring_no_window), dim = true),
         )),

@@ -54,6 +54,9 @@ sealed class SlotId {
 
     /** Start or stop clipboard sharing mid-stream; the Apple client's. */
     object Clipboard : SlotId()
+
+    /** Relay picture and sound to a Cast receiver on the local network. */
+    object Cast : SlotId()
     data class Host(val actionId: String) : SlotId()
     data class Shortcut(val shortcutId: String) : SlotId()
 
@@ -80,6 +83,7 @@ sealed class SlotId {
             Fullscreen -> "fullscreen"
             Minimize -> "minimize"
             Clipboard -> "clipboard"
+            Cast -> "cast"
             is Host -> "host:$actionId"
             is Shortcut -> "shortcut:$shortcutId"
         }
@@ -107,6 +111,7 @@ sealed class SlotId {
             "fullscreen" -> Fullscreen
             "minimize" -> Minimize
             "clipboard" -> Clipboard
+            "cast" -> Cast
             else -> when {
                 s.startsWith("host:") && s.length > 5 -> Host(s.substring(5))
                 s.startsWith("shortcut:") && s.length > 9 -> Shortcut(s.substring(9))

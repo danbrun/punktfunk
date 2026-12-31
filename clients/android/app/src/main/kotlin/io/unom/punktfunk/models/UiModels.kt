@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Rect
 import io.unom.punktfunk.kit.R
+import io.unom.punktfunk.kit.cast.CastTarget
 import io.unom.punktfunk.kit.library.GameEntry
 import io.unom.punktfunk.kit.security.HostPins
 import io.unom.punktfunk.kit.security.KnownHost
@@ -135,6 +136,8 @@ data class ActiveSession(
     val redialed: Boolean = false,
     /** A pad session: this device's controllers go to the host and nothing comes back to show. */
     val padOnly: Boolean = false,
+    /** Active Chromecast target when this session relays video and audio over Cast Streaming. */
+    val castTarget: CastTarget? = null,
 )
 
 /**

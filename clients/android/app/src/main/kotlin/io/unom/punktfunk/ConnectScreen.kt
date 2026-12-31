@@ -395,6 +395,18 @@ fun ConnectScreen(
     }
 
     var showManualSheet by remember { mutableStateOf(false) }
+    val showCast = remember { !isTvDevice(context) }
+    var showCastPicker by remember { mutableStateOf(false) }
+    if (showCastPicker) {
+        CastPickerSheet(
+            current = CastSelection.target,
+            onSelect = {
+                CastSelection.target = it
+                showCastPicker = false
+            },
+            onDismiss = { showCastPicker = false },
+        )
+    }
 
     fun forgetHost(kh: KnownHost) {
         HostRecords.forget(context, knownHostStore, kh, settings)?.let(onSettingsChange)
@@ -515,6 +527,7 @@ fun ConnectScreen(
             autoWake = settings.autoWakeEnabled,
             onRescan = { discovery.rescan() },
             onAddHost = { showManualSheet = true },
+            onCast = if (showCast) ({ showCastPicker = true }) else null,
         )
     }
 

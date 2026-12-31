@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.util.Log
 import io.unom.punktfunk.kit.HostText
 import io.unom.punktfunk.kit.NativeBridge
+import io.unom.punktfunk.kit.cast.CastTarget
 import io.unom.punktfunk.kit.discovery.DiscoveredHost
 import io.unom.punktfunk.kit.discovery.HostAddr
 import io.unom.punktfunk.kit.discovery.Presence
@@ -72,6 +73,7 @@ data class DialSpec(
     val invite: HostInvite? = null,
     val inviteName: String = "",
     val takeOver: Boolean = false,
+    val castTarget: CastTarget? = null,
 )
 
 /** The calls [HostServices] makes below Kotlin: [JniHostNative] on device, a fake in the JVM tests. */
@@ -143,7 +145,7 @@ class JniHostNative(private val context: Context) : HostNative {
         NativeBridge.nativeJoined(handle).ifEmpty { null }?.let(::JSONObject)
             ?.let { it.getString("rejoin") to it.getString("host_name") }
 
-    override fun lastError(): String = NativeBridge.nativeTakeLastError()
+    override fun lastError(): String = takeCastConnectError() ?: NativeBridge.nativeTakeLastError()
     override fun lastSaid(): String =
         HostText.message(NativeBridge.nativeTakeLastRefusal())?.words(context.resources).orEmpty()
     override fun close(handle: Long) = NativeBridge.nativeClose(handle)

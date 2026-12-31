@@ -24,7 +24,12 @@ import org.robolectric.annotation.Config
  * A full-control session on a two-screen device with no pad shown, whose actions land in [fired].
  * The screenshots use it too.
  */
-internal fun fakeRingActions(fired: MutableList<String> = mutableListOf()) = RingActions(
+internal fun fakeRingActions(
+    fired: MutableList<String> = mutableListOf(),
+    castAvailable: () -> Boolean = { false },
+    castTargetName: () -> String? = { null },
+    openCastPicker: () -> Unit = {},
+) = RingActions(
     endStream = { fired += "end" },
     disconnectLinger = { fired += "linger" },
     touchMode = { TouchMode.TRACKPAD },
@@ -56,6 +61,9 @@ internal fun fakeRingActions(fired: MutableList<String> = mutableListOf()) = Rin
     requestMode = { _, _, _ -> },
     screenLayouts = { ScreenLayout.entries },
     cycleScreens = { fired += "screens" },
+    castAvailable = castAvailable,
+    castTargetName = castTargetName,
+    openCastPicker = openCastPicker,
 )
 
 /**

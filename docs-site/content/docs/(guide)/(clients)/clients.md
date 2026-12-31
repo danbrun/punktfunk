@@ -133,6 +133,12 @@ half open works the same way. To turn this off, use **Settings → Display → D
 lower screen stays dark while you stream, end the stream and
 [send your logs](/docs/report-an-issue).
 
+**Chromecast and Google TV.** On a phone or tablet, choose **Cast** before you start a stream so the
+host matches the TV's resolution, or choose **Cast** in **Quick actions** while you play. The picture
+and sound go straight to the TV, and your device becomes the controller, trackpad and keyboard. It
+works while you reach the host over a VPN too, when your device and the TV are on the same Wi-Fi
+network.
+
 ## TVs, consoles and the browser [#webos-app-lg-tv]
 
 Each of these has its own page, with what it can show and which buttons it uses:

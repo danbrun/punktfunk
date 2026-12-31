@@ -51,8 +51,8 @@ data class StreamNote(
  * value is a plain number in a settings document a console or a preset can write, and a zero
  * would end the session the instant it was backgrounded.
  */
-fun keepAliveSpanMs(settings: Settings, isTv: Boolean): Long? {
-    if (!settings.backgroundKeepAlive || isTv) return null
+fun keepAliveSpanMs(settings: Settings, isTv: Boolean, casting: Boolean = false): Long? {
+    if (isTv || (!settings.backgroundKeepAlive && !casting)) return null
     return settings.backgroundTimeoutMinutes.coerceIn(1, 120) * 60_000L
 }
 

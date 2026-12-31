@@ -137,6 +137,10 @@ data class ConnectRequest(
     val inviteCode: String = "",
     /** The token [NativeBridge.nativeJoined] gave at the last join, 32 hex, or empty: a secret. */
     val inviteRejoinHex: String = "",
+    /** Optional Automatic bitrate ceiling (Mbit/s) advertised by a Cast receiver (`0` = none). */
+    val abrMaxMbps: Int = 0,
+    /** True when dialing for a Cast relay session (forces whole-frame delivery). */
+    val castRelay: Boolean = false,
 ) {
     /** Private keys and an invite's secrets are among the fields, so no field is written. */
     override fun toString() = "ConnectRequest"
@@ -195,6 +199,8 @@ data class ConnectRequest(
             if (monitorWidthMm > 0 && monitorHeightMm > 0) {
                 put("monitor_width_mm", monitorWidthMm).put("monitor_height_mm", monitorHeightMm)
             }
+            if (abrMaxMbps > 0) put("abr_max_mbps", abrMaxMbps)
+            if (castRelay) put("cast_relay", true)
         }
         .toString()
 }

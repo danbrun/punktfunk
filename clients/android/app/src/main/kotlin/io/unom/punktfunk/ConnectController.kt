@@ -291,6 +291,7 @@ internal class ConnectController(
                 dialer = "touch/host-grid", preset = preset, profile = choice.id,
                 promptsUnlock = promptsUnlock(context), overrides = overrides, takeOver = choice.takeOver,
                 pqPin = pqPin.orEmpty(),
+                castTarget = if (padOnly) null else CastSelection.forStream(context),
             ).let { if (padOnly) it.asPadSession() else it }
             // While the password prompt or the biometric sheet is up, it takes the overlay's place.
             val hooks = record?.let { r ->

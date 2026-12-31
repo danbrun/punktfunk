@@ -195,6 +195,7 @@ class JoinFlow(
                                 SettingsStore(app).load().effectiveFor(preset), me, host = "", port = 0,
                                 pinHex = ask.host?.fpHex.orEmpty(), launch = ask.launch, dialer = "touch/invite",
                                 preset = preset, invite = ask.invite, inviteName = ask.name,
+                                castTarget = CastSelection.forStream(app),
                             )
                         }
                     }

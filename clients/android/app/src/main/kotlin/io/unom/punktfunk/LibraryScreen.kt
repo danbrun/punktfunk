@@ -281,6 +281,7 @@ internal fun LibraryScreen(
                 promptsUnlock = promptsUnlock(context),
                 overrides = game.overrides,
                 takeOver = choice.takeOver,
+                castTarget = CastSelection.forStream(context),
             )
             val hooks = touchUnlockHooks(context, identity, target, ask = { ask ->
                 unlockAsk = ask
@@ -518,10 +519,24 @@ internal fun LibraryScreen(
         ) { PromptText(stringResource(R.string.lib_end_game_confirm_body)) }
     }
 
+    val showCast = remember { !isTvDevice(context) }
+    var castPickerOpen by remember { mutableStateOf(false) }
+    if (castPickerOpen) {
+        CastPickerSheet(
+            current = CastSelection.target,
+            onSelect = {
+                CastSelection.target = it
+                castPickerOpen = false
+            },
+            onDismiss = { castPickerOpen = false },
+        )
+    }
+
     TouchLibrary(
         state = state,
         launching = launching,
         onReload = { if (hiddenOpen) hiddenReload++ else reloadKey++ },
+        onCast = if (showCast) ({ castPickerOpen = true }) else null,
         onPair = { pairAgain(host) },
         layout = layout,
         onLayout = {
