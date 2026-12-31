@@ -1097,6 +1097,14 @@ pub struct VideoPause {
 
 v2_message!(VideoPause = reg::MSG_VIDEO_PAUSE, { 1 => paused });
 
+/// Both ends: one UTF-8 JSON message for direct LAN Cast Streaming (`FEATURE_CAST_DIRECT`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CastDirect {
+    pub payload: String,
+}
+
+v2_message!(CastDirect = reg::MSG_CAST_DIRECT, { 1 => payload });
+
 impl FieldValue for [u8; 4] {
     fn put(&self, f: Fields, tag: u64) -> Fields {
         f.bytes(tag, self)
@@ -1169,6 +1177,7 @@ macro_rules! typed_v2_messages {
             $crate::quic::HostLoad,
             $crate::quic::v2::msg::AudioWanted,
             $crate::quic::v2::msg::VideoPause,
+            $crate::quic::v2::msg::CastDirect,
             $crate::quic::AudioState,
             $crate::quic::LaunchOutcome,
             $crate::quic::PadSlots,
@@ -1351,6 +1360,14 @@ mod tests {
         let newer = on.fields().bytes(9, &[7; 12]).into_body();
         assert_eq!(VideoPause::from_body(&newer).unwrap(), on);
         assert!(!VideoPause::from_body(&[]).unwrap().paused);
+    }
+
+    #[test]
+    fn cast_direct_round_trips() {
+        round_trip(CastDirect {
+            payload: r#"{"type":"started"}"#.into(),
+        });
+        assert_eq!(CastDirect::from_body(&[]).unwrap().payload, "");
     }
 
     #[test]

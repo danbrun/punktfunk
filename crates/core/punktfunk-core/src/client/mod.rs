@@ -2407,6 +2407,27 @@ impl NativeClient {
         Ok(self.caps_seq())
     }
 
+    /// Whether both ends negotiated direct LAN Cast Streaming (`FEATURE_CAST_DIRECT`).
+    pub fn cast_direct_enabled(&self) -> bool {
+        self.features()
+            .has(crate::quic::v2::registry::FEATURE_CAST_DIRECT)
+    }
+
+    /// Send one JSON message for direct LAN Cast Streaming over the control stream.
+    pub fn send_cast_direct(&self, payload: String) -> Result<()> {
+        if !self.cast_direct_enabled() {
+            return Err(PunktfunkError::Unsupported("cast direct"));
+        }
+        self.ctrl_tx
+            .try_send(CtrlRequest::CastDirect(payload))
+            .map_err(|_| PunktfunkError::Closed)
+    }
+
+    /// Wait for the next host JSON message for direct LAN Cast Streaming.
+    pub fn next_cast_direct(&self, timeout: Duration) -> Result<String> {
+        pull(&self.planes.cast_direct, timeout)
+    }
+
     /// The native features in force, the touchpad's live.
     fn features(&self) -> crate::quic::v2::features::FeatureSet {
         self.shared.host_caps().features

@@ -34,6 +34,8 @@ pub(super) struct ControlTask {
     pub(super) follows_caps: bool,
     /// Wakes [`NativeClient::next_caps_update`] after `shared.host_caps` moved.
     pub(super) caps_tx: std::sync::mpsc::SyncSender<()>,
+    /// Inbound JSON control messages for direct LAN Cast Streaming (`FEATURE_CAST_DIRECT`).
+    pub(super) cast_direct_tx: std::sync::mpsc::Sender<String>,
     /// Feature reports for a pad ([`crate::quic::PadFeature`]) → the datagram plane's queue.
     pub(super) hidout_tx: std::sync::mpsc::SyncSender<crate::quic::HidOutput>,
 }
@@ -53,6 +55,7 @@ impl ControlTask {
             access_tx,
             follows_caps,
             caps_tx,
+            cast_direct_tx,
             hidout_tx,
         } = self;
         let ClientShared {
@@ -150,6 +153,9 @@ impl ControlTask {
                             v2msg::AudioWanted { wanted }.encode_v2()
                         }
                         CtrlRequest::VideoPause(paused) => v2msg::VideoPause { paused }.encode_v2(),
+                        CtrlRequest::CastDirect(payload) => {
+                            v2msg::CastDirect { payload }.encode_v2()
+                        }
                         CtrlRequest::Screens(screens) => v2msg::Screens { screens }.encode_v2(),
                         CtrlRequest::DragAsk(ask) => ask.encode_v2(),
                         CtrlRequest::DragEnd(end) => end.encode_v2(),
@@ -489,6 +495,8 @@ impl ControlTask {
                         // Pointer bitmap changed. Overflow evicts the oldest: the state
                         // names this one, and the host sends it only once.
                         cursor_shape_tx.send(shape);
+                    } else if let Ok(cd) = decode::<v2msg::CastDirect>(ty, &body) {
+                        let _ = cast_direct_tx.send(cd.payload);
                     } else {
                         tracing::debug!(ty, "control frame of a type this client does not read");
                     }

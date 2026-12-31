@@ -1610,6 +1610,7 @@ mod tests {
                 access_tx: planes.access,
                 follows_caps: false,
                 caps_tx: planes.caps,
+                cast_direct_tx: planes.cast_direct,
                 hidout_tx: planes.datagram.hidout,
             }
             .run(),

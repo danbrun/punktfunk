@@ -226,7 +226,8 @@ fn client_features(p: &ConnectParams) -> crate::quic::v2::features::FeatureSet {
         .with(registry::FEATURE_FILE_DRAG)
         .with(registry::FEATURE_VIDEO_PAUSE)
         .with(registry::FEATURE_TAKEN_OVER)
-        .with(registry::FEATURE_DEVICE_CODE);
+        .with(registry::FEATURE_DEVICE_CODE)
+        .with(registry::FEATURE_CAST_DIRECT);
     // Triage switch: `PUNKTFUNK_TOUCHPAD=0` keeps the whole touchpad plane off.
     if crate::env_on("PUNKTFUNK_TOUCHPAD") != Some(false) {
         set = set

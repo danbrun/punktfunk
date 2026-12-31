@@ -45,6 +45,8 @@ pub(crate) enum CtrlRequest {
     /// Send no video, or send it again. Only the pump sends it, so that what it keeps of the
     /// video ([`crate::client::NativeClient::set_video_paused`]) turns with it.
     VideoPause(bool),
+    /// One JSON control message for direct LAN Cast Streaming (`FEATURE_CAST_DIRECT`).
+    CastDirect(String),
     /// The screens the embedder shows now, screen 0 first.
     Screens(Vec<crate::quic::v2::msg::Screen>),
     /// The pointer left the stream with a button held: what is dragged there.

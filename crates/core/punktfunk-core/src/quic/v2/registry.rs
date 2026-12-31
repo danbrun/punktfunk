@@ -168,6 +168,9 @@ pub const MSG_PAD_FEATURE: u64 = 0x52;
 /// `client → host`: send no video for now, or send it again (`VideoPause`). Under
 /// [`FEATURE_VIDEO_PAUSE`].
 pub const MSG_VIDEO_PAUSE: u64 = 0x60;
+/// Both ends: one UTF-8 JSON control message for direct LAN Cast Streaming (`CastDirect`). Under
+/// [`FEATURE_CAST_DIRECT`].
+pub const MSG_CAST_DIRECT: u64 = 0x61;
 
 /// The end of a connection that reads a frame type. A browser is a client: it alone reads
 /// [`MSG_AUTH_CHALLENGE`].
@@ -249,6 +252,7 @@ pub const FRAMES: &[(&str, u64, usize, Reader)] = {
         ("MSG_PAD_IDENTITY", MSG_PAD_IDENTITY, 8 * 1024, Host),
         ("MSG_PAD_FEATURE", MSG_PAD_FEATURE, 256, Client),
         ("MSG_VIDEO_PAUSE", MSG_VIDEO_PAUSE, 256, Host),
+        ("MSG_CAST_DIRECT", MSG_CAST_DIRECT, 4 * 1024, Both),
     ]
 };
 
@@ -558,6 +562,9 @@ pub const FEATURE_TAKEN_OVER: u32 = 62;
 /// `Pending::device` names. A host parks an ML-DSA-87 certificate it holds no record of only for
 /// such a client; an older one would show its P-256 code.
 pub const FEATURE_DEVICE_CODE: u32 = 63;
+/// Both ends: direct host-to-Chromecast `0F5096E8` Cast Streaming over LAN (`CastDirect`).
+/// Falls back to client relay when the receiver does not answer the host's RTCP probe.
+pub const FEATURE_CAST_DIRECT: u32 = 64;
 
 #[cfg(test)]
 mod tests {
@@ -626,6 +633,7 @@ mod tests {
         ("FEATURE_VIDEO_PAUSE", FEATURE_VIDEO_PAUSE),
         ("FEATURE_TAKEN_OVER", FEATURE_TAKEN_OVER),
         ("FEATURE_DEVICE_CODE", FEATURE_DEVICE_CODE),
+        ("FEATURE_CAST_DIRECT", FEATURE_CAST_DIRECT),
     ];
 
     const VR_MODELS: &[(&str, u16)] = &[
