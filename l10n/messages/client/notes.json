@@ -1037,5 +1037,10 @@
 	"files_copying": "Line over the stream while files dragged out of the host are copied to this device. host: the host's name. percent: 0 to 100.",
 	"files_stop_copying": "Row in the dial's sheet while files are copied from the host. Stops the copy.",
 	"files_copy_stopped": "Line over the stream once the person stopped a copy from the host.",
-	"files_copy_lost": "Why a copy from the host stopped: the connection to the host broke. host: the host's name."
+	"files_copy_lost": "Why a copy from the host stopped: the connection to the host broke. host: the host's name.",
+	"ring_cast": "Quick action that relays the stream's picture and sound to a Cast receiver on the local network.",
+	"ring_cast_short": "Short disc face for the Cast quick action.",
+	"ring_cast_off": "State of the Cast quick action while the stream shows on this device itself.",
+	"ring_cast_note": "Note under Cast in the quick-actions catalogue.",
+	"ring_cast_unavailable": "Why the Cast quick action is dimmed on a TV or desktop client."
 }

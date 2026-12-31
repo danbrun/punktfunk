@@ -427,6 +427,9 @@ func spec(_ slot: SlotId, _ cfg: OverlayConfig, _ a: RingActions) -> SlotSpec {
                         enabled: slot.runsHere && a.clipboardAvailable(),
                         reason: String(localized: slot.runsHere ? L10n.ringHostNotOffered
                             : L10n.ringClipboardUnavailable))
+    case .cast:
+        return SlotSpec(id: "cast", label: String(localized: L10n.ringCast), icon: "tv",
+                        enabled: false, reason: String(localized: L10n.ringCastUnavailable))
     case .host(let id):
         let act = a.hostActions().first { $0.id == id }
         // Three power actions, three glyphs — the same icon on all three made them one button.
@@ -466,7 +469,7 @@ func perform(_ slot: SlotId, _ cfg: OverlayConfig, _ a: RingActions, _ ring: Rin
     case .stats: a.cycleStats()
     case .mic: a.toggleMic()
     case .pad: a.togglePad()
-    case .sendText, .streamMute, .swapScreens: break
+    case .sendText, .streamMute, .swapScreens, .cast: break
     // The host's own overlay is taking the screen: close first, like End stream.
     case .guide, .qam:
         let target = pad ?? ring.opener

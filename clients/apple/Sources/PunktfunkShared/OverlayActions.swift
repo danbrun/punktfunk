@@ -32,6 +32,8 @@ public enum SlotId: Equatable, Sendable {
     case fullscreen, minimize
     /// Start or stop sharing the clipboard with the host, mid-stream.
     case clipboard
+    /// Relay picture and sound to a Cast receiver on the local network (Android).
+    case cast
     case host(String)
     case shortcut(String)
 
@@ -58,6 +60,7 @@ public enum SlotId: Equatable, Sendable {
         case .fullscreen: return "fullscreen"
         case .minimize: return "minimize"
         case .clipboard: return "clipboard"
+        case .cast: return "cast"
         case .host(let id): return "host:\(id)"
         case .shortcut(let id): return "shortcut:\(id)"
         }
@@ -86,6 +89,7 @@ public enum SlotId: Equatable, Sendable {
         case "fullscreen": return .fullscreen
         case "minimize": return .minimize
         case "clipboard": return .clipboard
+        case "cast": return .cast
         default:
             if s.hasPrefix("host:"), s.count > 5 { return .host(String(s.dropFirst(5))) }
             if s.hasPrefix("shortcut:"), s.count > 9 { return .shortcut(String(s.dropFirst(9))) }

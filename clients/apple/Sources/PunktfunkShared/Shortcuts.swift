@@ -537,7 +537,7 @@ extension SlotId {
     /// to one stays out of the engine, so its buttons reach the game.
     public var runsHere: Bool {
         switch self {
-        case .sendText, .streamMute, .swapScreens: return false
+        case .sendText, .streamMute, .swapScreens, .cast: return false
         #if os(macOS)
         case .touchMode, .pad, .keyboard: return false
         #else
@@ -574,6 +574,7 @@ extension SlotId {
         case .fullscreen: r = L10n.ringFullscreen
         case .minimize: r = L10n.ringMinimize
         case .clipboard: r = L10n.ringClipboard
+        case .cast: r = L10n.ringCast
         case .host(let id):
             guard let word = Self.hostWord(id) else { return self.id }
             r = word

@@ -96,7 +96,8 @@ impl RingCommand {
             | S::Pad
             | S::SendText
             | S::SwapScreens
-            | S::Clipboard => return None,
+            | S::Clipboard
+            | S::Cast => return None,
         })
     }
 }

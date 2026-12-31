@@ -52,6 +52,8 @@ let builtinGroups: [SlotGroup] = [
     ]),
     .init(id: "view", title: String(localized: L10n.ringGroupView), options: [
         .init(id: "stats", label: String(localized: L10n.ringStats)),
+        .init(id: "cast", label: String(localized: L10n.ringCast),
+              note: String(localized: L10n.ringCastUnavailable)),
         .init(id: "fullscreen", label: String(localized: L10n.ringFullscreen), note: macOnlyNote),
         .init(id: "minimize", label: String(localized: L10n.ringMinimize), note: macOnlyNote),
     ]),

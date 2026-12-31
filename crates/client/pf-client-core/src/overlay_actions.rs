@@ -56,6 +56,8 @@ pub enum SlotId {
     Minimize,
     /// Start or stop sharing the clipboard with the host, mid-stream.
     Clipboard,
+    /// Relay picture and sound to a Cast receiver on the local network.
+    Cast,
     Host(String),
     Shortcut(String),
 }
@@ -84,6 +86,7 @@ impl SlotId {
             SlotId::Fullscreen => "fullscreen".into(),
             SlotId::Minimize => "minimize".into(),
             SlotId::Clipboard => "clipboard".into(),
+            SlotId::Cast => "cast".into(),
             SlotId::Host(id) => format!("host:{id}"),
             SlotId::Shortcut(id) => format!("shortcut:{id}"),
         }
@@ -112,6 +115,7 @@ impl SlotId {
             "fullscreen" => SlotId::Fullscreen,
             "minimize" => SlotId::Minimize,
             "clipboard" => SlotId::Clipboard,
+            "cast" => SlotId::Cast,
             _ => {
                 if let Some(id) = s.strip_prefix("host:").filter(|id| !id.is_empty()) {
                     SlotId::Host(id.into())
@@ -629,6 +633,15 @@ pub fn catalogue(cfg: &OverlayConfig, platform: RingPlatform) -> Vec<CatalogueGr
                     c::ring_swap_screens(),
                     c::ring_swap_screens_note(),
                 ),
+                e(
+                    "cast",
+                    c::ring_cast(),
+                    if desktop {
+                        c::ring_cast_unavailable()
+                    } else {
+                        c::ring_cast_note()
+                    },
+                ),
                 e("fullscreen", c::ring_fullscreen(), windowed),
                 e("minimize", c::ring_minimize(), windowed),
             ],
@@ -726,6 +739,7 @@ pub fn short_label(cfg: &OverlayConfig, slot: &SlotId) -> String {
         SlotId::Fullscreen => c::ring_fullscreen_short().into(),
         SlotId::Minimize => c::ring_minimize_short().into(),
         SlotId::Clipboard => c::ring_clipboard_short().into(),
+        SlotId::Cast => c::ring_cast_short().into(),
         SlotId::Host(_) => c::ring_host_short().into(),
         SlotId::Shortcut(id) => cfg
             .shortcut(id)
@@ -761,6 +775,7 @@ pub fn slot_icon(id: &str, muted: bool) -> Option<&'static str> {
         "fullscreen" => "maximize",
         "minimize" => "chevron-down",
         "clipboard" => "copy",
+        "cast" => "tv",
         "more" => "ellipsis",
         "host:power.sleep" => "moon",
         "host:power.reboot" => "rotate-cw",

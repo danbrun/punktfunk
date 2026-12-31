@@ -15,7 +15,8 @@
         "videoFit": "fit", "dialer": "", "presetId": null, "presetName": null,
         "deliveryFlags": 0, "profile": null, "pyrowaveBppX100": 0, "studioRange": false, "viewWidth": 0, "viewHeight": 0,
         "hostScreen": "", "displayWidthMm": 0, "displayHeightMm": 0, "monitorWidthMm": 0, "monitorHeightMm": 0,
-        "inviteServer": "", "inviteCode": "", "inviteRejoinHex": ""
+        "inviteServer": "", "inviteCode": "", "inviteRejoinHex": "",
+        "abrMaxMbps": 0, "castRelay": false
       },
       "json": {
         "host": "10.0.0.2", "port": 9777, "width": 1920, "height": 1080, "refresh_hz": 60, "refresh_mhz": 59940,
@@ -51,7 +52,8 @@
         "viewWidth": 1280, "viewHeight": 720,
         "hostScreen": "second", "displayWidthMm": 401, "displayHeightMm": 402,
         "monitorWidthMm": 403, "monitorHeightMm": 404,
-        "inviteServer": "", "inviteCode": "", "inviteRejoinHex": ""
+        "inviteServer": "", "inviteCode": "", "inviteRejoinHex": "",
+        "abrMaxMbps": 35, "castRelay": true
       },
       "json": {
         "host": "host.example", "port": 9778, "width": 2560, "height": 1440, "refresh_hz": 120, "refresh_mhz": 0,
@@ -69,7 +71,8 @@
         "preset_id": "couch", "preset_name": "Couch", "profile": "p1",
         "studio_range": true, "view_width": 1280, "view_height": 720,
         "host_screen": "second", "display_width_mm": 401, "display_height_mm": 402,
-        "monitor_width_mm": 403, "monitor_height_mm": 404
+        "monitor_width_mm": 403, "monitor_height_mm": 404,
+        "abr_max_mbps": 35, "cast_relay": true
       }
     },
     {
@@ -88,7 +91,8 @@
         "deliveryFlags": 0, "profile": null, "pyrowaveBppX100": 0, "studioRange": false, "viewWidth": 0, "viewHeight": 0,
         "hostScreen": "", "displayWidthMm": 0, "displayHeightMm": 0, "monitorWidthMm": 0, "monitorHeightMm": 0,
         "inviteServer": "invite.example.net", "inviteCode": "0123456789abcdefghjkmnpqrstvwxyz",
-        "inviteRejoinHex": "0123456789abcdef0123456789abcdef"
+        "inviteRejoinHex": "0123456789abcdef0123456789abcdef",
+        "abrMaxMbps": 0, "castRelay": false
       },
       "json": {
         "host": "", "port": 0, "width": 1920, "height": 1080, "refresh_hz": 60, "refresh_mhz": 0,
