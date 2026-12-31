@@ -537,6 +537,12 @@ struct ConnectRequest {
     /// 0 = host default.
     #[serde(default)]
     bitrate_kbps: u32,
+    /// Optional Automatic bitrate ceiling (Mbit/s) derived from a Cast receiver's constraints.
+    #[serde(default)]
+    abr_max_mbps: u32,
+    /// True when opening a Cast relay session (forces whole-frame delivery regardless of sysprop).
+    #[serde(default)]
+    cast_relay: bool,
     /// PyroWave quality in hundredths of a bit per pixel; 0 = the host's own.
     #[serde(default)]
     pyrowave_bpp_x100: u16,
@@ -859,6 +865,8 @@ fn connect(
         pq_pin_hex,
         pq_pin_confirmed,
         bitrate_kbps,
+        abr_max_mbps,
+        cast_relay,
         pyrowave_bpp_x100,
         compositor_pref,
         gamepad_pref,
@@ -918,9 +926,9 @@ fn connect(
     };
     // Slice-progressive parts, by decoder truth (Kotlin's FEATURE_PartialFrame probe), or forced
     // on by `debug.punktfunk.force_parts` for a decoder that may take BUFFER_FLAG_PARTIAL_FRAME
-    // input without declaring the feature.
-    let force_parts = force_parts_sysprop();
-    let frame_parts = frame_parts_ok || force_parts;
+    // input without declaring the feature. Cast relay sessions always require whole frames.
+    let force_parts = !cast_relay && force_parts_sysprop();
+    let frame_parts = !cast_relay && (frame_parts_ok || force_parts);
     // The connect-time capability readout (`adb logcat -s pf.caps`): slice-progressive delivery
     // needs multi_slice and partial_frame (or the sysprop), and this line says which it has.
     log::info!(
@@ -965,9 +973,11 @@ fn connect(
     let mut params = ConnectParams {
         probe_only: delivery_flags & punktfunk_core::quic::EXT_DELIVERY_PROBE_ONLY != 0,
         pad_only: delivery_flags & punktfunk_core::quic::EXT_DELIVERY_PAD_ONLY != 0,
+        cast_webrtc: cast_relay,
         compositor: CompositorPref::from_u8(compositor_pref),
         gamepad: GamepadPref::from_u8(gamepad_pref),
         bitrate_kbps, // 0 = host default
+        abr_max_mbps: (abr_max_mbps > 0).then_some(abr_max_mbps),
         pyrowave_bpp_x100,
         // The audio supervisor reopens its device on a packet in a new format.
         reopens_audio: true,
@@ -1043,6 +1053,8 @@ fn connect(
                 video: Default::default(),
                 video_started: std::sync::atomic::AtomicBool::new(false),
                 drain: Default::default(),
+                cast: Default::default(),
+                cast_status: Default::default(),
                 #[cfg(target_os = "android")]
                 audio: Default::default(),
                 #[cfg(target_os = "android")]
