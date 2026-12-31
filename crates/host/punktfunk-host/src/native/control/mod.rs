@@ -344,6 +344,8 @@ pub(super) struct Task {
     pub(super) load: Option<tokio::sync::watch::Receiver<Option<HostLoad>>>,
     /// Both ends agreed on pauses of the video (`FEATURE_VIDEO_PAUSE`).
     pub(super) takes_pause: bool,
+    /// Outbound Cast WebRTC JSON signaling messages to send over the control stream.
+    pub(super) cast_signal_rx: Option<tokio::sync::mpsc::UnboundedReceiver<String>>,
     /// Named on the per-minute `link health` line, so a journal sorts by client.
     pub(super) peer: std::net::IpAddr,
     /// Which plane carries this session; named on grant-drop warnings.
@@ -465,6 +467,8 @@ struct Closed {
     caps: bool,
     /// The stream and the display's Steam watch hold the senders; the watch may outlive the stream.
     start: bool,
+    /// The Cast WebRTC task ended.
+    cast_signal: bool,
 }
 
 /// One session's control task: the [`Task`] it was handed and what the `select!` keeps
@@ -614,6 +618,20 @@ pub(super) async fn run(task: Task) {
             _ = tokio::time::sleep_until(hdr_at), if hdr_due.is_some() => c.on_hdr_due().await,
             outcome = c.task.ends.format_result_rx.recv() => c.on_format_result(outcome).await,
             delivered = c.task.ends.reconfig_result_rx.recv() => c.on_delivered(delivered).await,
+            sig = async {
+                match c.task.cast_signal_rx.as_mut() {
+                    Some(rx) => rx.recv().await,
+                    None => std::future::pending().await,
+                }
+            }, if c.task.cast_signal_rx.is_some() && !c.closed.cast_signal => {
+                match sig {
+                    Some(payload) => c.send(&v2msg::CastSignal { payload }).await,
+                    None => {
+                        c.closed.cast_signal = true;
+                        Ok(())
+                    }
+                }
+            }
         };
         if step.is_err() {
             break;

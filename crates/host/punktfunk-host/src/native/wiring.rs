@@ -217,6 +217,8 @@ pub(crate) struct SessionShared {
     pub(crate) record: Option<crate::native::abr::Recorder>,
     /// What the host's rule decided; `None` where the client's controller asks for the rate.
     pub(crate) decided: Option<Arc<crate::native::abr::Decided>>,
+    /// Direct Cast WebRTC media sink when `FEATURE_CAST_WEBRTC` is negotiated.
+    pub(crate) cast_webrtc: Option<Arc<crate::native::cast_webrtc::CastWebRtcHandle>>,
 }
 
 /// [`SessionShared::acked`] before the client confirmed a frame.
@@ -446,6 +448,7 @@ impl SessionWiring {
                 sinks: Arc::new(AtomicU8::new(sinks)),
                 record: None,
                 decided: None,
+                cast_webrtc: None,
             },
         }
     }

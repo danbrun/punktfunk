@@ -987,6 +987,10 @@ pub(super) async fn negotiate(
             .has(punktfunk_core::quic::v2::registry::FEATURE_LIVE_CAPS),
         host_decides: n.knobs.host_abr
             && n.first.features.host_decides()
+            && !n
+                .first
+                .features
+                .has(punktfunk_core::quic::v2::registry::FEATURE_CAST_WEBRTC)
             && !n.first.probe_only
             && matches!(
                 n.source,
@@ -1414,6 +1418,13 @@ fn server_hello(
     );
     if pauses && n.conn.as_quic().is_some() && vr.is_none() && !n.first.probe_only {
         offered = offered.with(punktfunk_core::quic::v2::registry::FEATURE_VIDEO_PAUSE);
+    }
+    let cast_webrtc_ok = matches!(
+        n.source,
+        Punktfunk1Source::Virtual | Punktfunk1Source::Software
+    );
+    if cast_webrtc_ok && n.conn.as_quic().is_some() && vr.is_none() && !n.first.probe_only {
+        offered = offered.with(punktfunk_core::quic::v2::registry::FEATURE_CAST_WEBRTC);
     }
     // The bit the audio plane resolved on ([`pcm_parts`]): the sender reads it back.
     if !n.conn.is_web() {

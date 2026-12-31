@@ -146,6 +146,8 @@ pub(super) struct PlaneArgs {
         Option<tokio::sync::mpsc::UnboundedSender<punktfunk_core::quic::v2::msg::AudioConfig>>,
     /// The session runs `FEATURE_PCM_PARTS`: a PCM frame over one datagram leaves as parts.
     pub pcm_parts: bool,
+    /// Direct Cast WebRTC audio sink when `FEATURE_CAST_WEBRTC` is negotiated.
+    pub cast_webrtc: Option<Arc<crate::native::cast_webrtc::CastWebRtcHandle>>,
 }
 
 /// [`run_plane`] on the session's plane. A lossless plane whose capture loses its rate runs on
@@ -204,19 +206,26 @@ struct PlaneFormat {
 }
 
 impl PlaneFormat {
-    fn new(plane: super::handshake::AudioPlane, channels: u8) -> PlaneFormat {
+    fn new(plane: super::handshake::AudioPlane, channels: u8, cast_webrtc: bool) -> PlaneFormat {
         const OPUS_FRAME_US: u32 = 5_000;
+        const WEBRTC_OPUS_FRAME_US: u32 = 10_000;
         let channels = punktfunk_core::audio::normalize_channels(channels);
-        let pcm = plane.is_pcm();
-        let rate_hz = plane.capture_rate_hz();
+        let pcm = !cast_webrtc && plane.is_pcm();
+        let rate_hz = if cast_webrtc {
+            punktfunk_core::audio::SAMPLE_RATE_HZ
+        } else {
+            plane.capture_rate_hz()
+        };
         // `max(1)`: a zero frame would divide the pacer by nothing and emit empty frames at
         // infinite rate.
-        let frame_us = if pcm || plane.is_bitstream() {
+        let frame_us = if cast_webrtc {
+            WEBRTC_OPUS_FRAME_US
+        } else if pcm || plane.is_bitstream() {
             (plane.frame_us as u32).max(1)
         } else {
             OPUS_FRAME_US
         };
-        let frame_len = if plane.is_bitstream() {
+        let frame_len = if !cast_webrtc && plane.is_bitstream() {
             bitstream::frame_samples(plane.codec, frame_us) * usize::from(channels)
         } else {
             pcm::samples_per_frame(rate_hz, frame_us, channels)
@@ -226,7 +235,11 @@ impl PlaneFormat {
             pcm::frame_duration_ns(frame_len, rate_hz, channels).max(1),
         );
         PlaneFormat {
-            codec: plane.codec,
+            codec: if cast_webrtc {
+                punktfunk_core::quic::AUDIO_CODEC_OPUS
+            } else {
+                plane.codec
+            },
             pcm,
             channels,
             rate_hz,
@@ -532,6 +545,23 @@ impl WireEnc {
         true
     }
 
+    /// Encode one Opus frame for direct Cast WebRTC, returning `None` on failure or non-Opus.
+    fn encode_opus_frame(&mut self, samples: &[f32]) -> Option<Vec<u8>> {
+        let WireEnc::Opus { enc, out, errs, .. } = self else {
+            return None;
+        };
+        match enc.encode_float(samples, out) {
+            Ok(n) => Some(out[..n].to_vec()),
+            Err(e) => {
+                *errs += 1;
+                if errs.is_power_of_two() {
+                    tracing::warn!(error = %e, count = *errs, "cast webrtc opus encode");
+                }
+                None
+            }
+        }
+    }
+
     /// Continuity broke. Opus: the next redundant frame carries no predecessor. `0xD4`: the
     /// encoder is rebuilt before the next frame. It holds the previous frame for lookahead,
     /// which would leave after the hole under an old pts, and a passthrough sink would play it
@@ -779,7 +809,8 @@ impl Egress {
 /// [`Egress`] scores its departure. `seq` is the wire sequence, left where this run stopped:
 /// one per frame, or per access unit on `0xD4`.
 fn run_plane(args: &PlaneArgs, plane: super::handshake::AudioPlane, seq_io: &mut u32) -> PlaneEnd {
-    let fmt = PlaneFormat::new(plane, args.channels);
+    let cast_webrtc = args.cast_webrtc.is_some();
+    let fmt = PlaneFormat::new(plane, args.channels, cast_webrtc);
     // Same boost as the video loop; this thread needs it more: a stall on 5 ms datagrams
     // is a click, not a presentation slip.
     pf_frame::thread_qos::boost_thread_priority(true);
@@ -905,6 +936,14 @@ fn run_plane(args: &PlaneArgs, plane: super::handshake::AudioPlane, seq_io: &mut
                 asm.fade_in_next();
                 continue;
             }
+            if let Some(cw) = &args.cast_webrtc {
+                if let Some(opus) = wire.encode_opus_frame(frame.samples) {
+                    cw.push_audio(crate::native::cast_webrtc::CastAudioFrame { opus, pts_ns });
+                }
+                egress.departed(now, late, infilled, &args.counters);
+                pacer.sent();
+                continue;
+            }
             // No datagrams for the rest of the connection: the send arm below would say so
             // once a datagram is built, but `0xD4` builds none without a size.
             let Some(max_datagram) = args.conn.max_datagram_size() else {
@@ -993,7 +1032,7 @@ mod tests {
             Some(DGRAM),
         )
         .unwrap();
-        let fmt = PlaneFormat::new(plane, channels);
+        let fmt = PlaneFormat::new(plane, channels, false);
         assert_eq!((fmt.frame_len, fmt.interval), (768 * 6, MS(16)));
         let budget = punktfunk_core::audio::AudioBudget {
             tier: Default::default(),
@@ -1061,7 +1100,7 @@ mod tests {
             true,
         );
         assert_eq!((plane.is_pcm(), plane.frame_us), (true, 2000));
-        (PlaneFormat::new(plane, 6), plane)
+        (PlaneFormat::new(plane, 6, false), plane)
     }
 
     fn budget() -> punktfunk_core::audio::AudioBudget {

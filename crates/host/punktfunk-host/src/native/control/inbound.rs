@@ -19,6 +19,8 @@ impl ControlTask {
             self.on_screens(req)
         } else if let Ok(req) = decode::<v2msg::VideoPause>(ty, &body) {
             self.on_video_pause(req)
+        } else if let Ok(sig) = decode::<v2msg::CastSignal>(ty, &body) {
+            self.on_cast_signal(sig)
         } else if let Ok(req) = decode::<SetBitrate>(ty, &body) {
             self.on_set_bitrate(req).await
         } else if let Ok(ack) = decode::<punktfunk_core::quic::ShardPayloadAck>(ty, &body) {
@@ -239,6 +241,14 @@ impl ControlTask {
         }
         tracing::info!(paused = req.paused, "client video pause");
         self.task.shared.screens.pause.set(req.paused);
+        Ok(())
+    }
+
+    /// Forward an inbound Cast WebRTC signaling JSON frame to the session's `str0m` task.
+    fn on_cast_signal(&mut self, sig: v2msg::CastSignal) -> Step {
+        if let Some(cw) = &self.task.shared.cast_webrtc {
+            cw.push_signal(sig.payload);
+        }
         Ok(())
     }
 

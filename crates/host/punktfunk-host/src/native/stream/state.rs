@@ -1537,6 +1537,7 @@ fn start_send(
         counters: facts.counters.clone(),
         record: shared.record.clone(),
         decided: shared.decided.clone(),
+        cast_webrtc: wiring.cast_webrtc.clone(),
     };
     let (session, probe_rx) = ramp.finish()?;
     let stop = facts.life.stop_flag().clone();
@@ -1848,6 +1849,7 @@ mod tests {
             sinks: Arc::default(),
             record: None,
             decided: None,
+            cast_webrtc: None,
         };
         let common = StreamCommon {
             session,
@@ -2805,6 +2807,7 @@ mod tests {
                 None,
                 false,
                 false,
+                None,
             );
             let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
             let sink = loop {
